@@ -1,0 +1,240 @@
+using System.Windows.Media.Imaging;
+using System.Text.RegularExpressions;
+
+namespace EasyDeX;
+
+public partial class MainWindow
+{
+    Process? stream;
+    Session? running;
+    (Session Session, string? Id)? pending;
+    string fps = "";
+    readonly TextBlock streamLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+    int display;
+    readonly List<string> clips = [];
+
+    void SessionBar()
+    {
+        UpdateLink();
+        Controls.Children.Clear();
+        if (running == null && pending == null) return;
+        streamLabel.Foreground = muted;
+        streamLabel.Text = running == null ? "Reconnecting   " : $"{running.Mode}   {fps}   ";
+        Controls.Children.Add(streamLabel);
+        Controls.Children.Add(Btn("Stop", Stop));
+    }
+
+    void Stop()
+    {
+        pending = null;
+        var p = stream;
+        stream = null;
+        running = null;
+        SessionBar();
+        if (p != null) Terminate(p);
+    }
+    static async void Terminate(Process p)
+    {
+        try
+        {
+            if (!p.HasExited && p.CloseMainWindow())
+                await Task.WhenAny(p.WaitForExitAsync(), Task.Delay(4000));
+            if (!p.HasExited) p.Kill();
+        }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    void Start(Session session)
+    {
+        if (session.Serial != Serial) throw new IOException("The active phone changed.");
+        if (running != null && MessageBox.Show(this, "End the current session and start a new one?", "Switch session",
+            MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        Stop();
+        var wireless = phone!.Wireless && prefs.Adaptive && session.Mode is not (Mode.Control or Mode.Audio)
+            ? link.Recommended : null;
+        var info = Bridge.Command(adb.Scrcpy, session.Arguments(prefs, wireless));
+        info.Environment["ADB"] = adb.Adb;
+        var p = Process.Start(info) ?? throw new IOException("scrcpy did not start.");
+        stream = p;
+        running = session;
+        fps = "";
+        SessionBar();
+        var quality = wireless ?? prefs.Quality;
+        Notify($"Starting {session.Mode}   ·   {quality.Name}   ·   {quality.Mbps} Mbps target   ·   {prefs.Modifier} releases the pointer.");
+        _ = Guard(() => Watch(p, session));
+    }
+
+    async Task Watch(Process p, Session session)
+    {
+        using (p)
+        {
+            string? error = null;
+            async Task Pump(StreamReader reader)
+            {
+                while (await reader.ReadLineAsync() is string line)
+                {
+                    if (stream != p) continue;
+                    if (Regex.Match(line, @"\d+ fps(?: \(\+\d+ frames skipped\))?", RegexOptions.IgnoreCase) is { Success: true } match)
+                    {
+                        fps = match.Value;
+                        streamLabel.Text = $"{session.Mode}   {fps}   ";
+                    }
+                    if (line.Contains("ERROR:")) error = line;
+                }
+            }
+            await Task.WhenAll(Pump(p.StandardOutput), Pump(p.StandardError), p.WaitForExitAsync());
+            if (stream != p) return;
+            stream = null;
+            running = null;
+            if (p.ExitCode == 2 && prefs.Reconnect && session.Recording == null)
+            {
+                pending = (session, identity);
+                Notify("Connection lost. Waiting for the same phone…");
+            }
+            else Notify(p.ExitCode == 0 ? "Session ended." : error ?? $"scrcpy exited with code {p.ExitCode}. Check Diagnostics.");
+            SessionBar();
+        }
+    }
+
+    void Displays()
+    {
+        var ids = new ComboBox { Width = 130, ItemsSource = new[] { 0 }, SelectedIndex = 0 };
+        display = 0;
+        ids.SelectionChanged += (_,_) => display = ids.SelectedItem is int id ? id : 0;
+        var details = Text("Display 0 is normally the phone. Scan after starting Wireless DeX.", 13, muted);
+        var serial = Serial;
+        int generation = view;
+        if (phone!.Wireless)
+        {
+            if (linkStatus.Parent is Panel parent) parent.Children.Remove(linkStatus);
+            linkStatus.Foreground = muted;
+            UpdateLink();
+            Add(Card(Text("Wi-Fi responsiveness", 17, ink, true), linkStatus,
+                Text("Round trips measure ADB, not total screen delay. Test before launching. If the picture falls behind, restart with the new recommendation.", 13, muted),
+                Row(RunBtn("Sample link", () => Probe(12)), Btn("Restart mirror", () => Start(new(serial, Mode.Mirror))))));
+        }
+        Add(Columns(
+            Card(Text("Mirror phone", 18, ink, true), Text("View and control the existing phone screen.", 14, muted),
+                Btn("Start mirror", () => Start(new(serial, Mode.Mirror)), true)),
+            Card(Text("Android desktop", 18, ink, true), Text("Request a separate Android 17 desktop. One UI chooses the launcher.", 14, muted),
+                Btn("Start desktop", () => Start(new(serial, Mode.Desktop)), true))),
+            Card(Text("Samsung Wireless DeX", 18, ink, true),
+                Text("1    In Projecting to this PC, install Wireless Display under Optional features if needed. Launch Wireless Display and leave it open.", 14, muted),
+                Row(Btn("Projection settings", () => Open("ms-settings:project")),
+                    Btn("Optional features", () => Open("ms-settings:optionalfeatures")),
+                    Btn("Wireless Display", () => Open(@"shell:AppsFolder\Microsoft.PPIProjection_cw5n1h2txyewy!Microsoft.PPIProjection"))),
+                Text("2    On your Galaxy, open DeX from Quick settings and choose this PC. Confirm the desktop appears in Windows. Requires a compatible Miracast receiver.", 14, muted),
+                Text("3    Scan, select the new display, then start input only. Focus the scrcpy control window to send your mouse and keyboard. Use Capture display instead to try video and input together.", 14, muted),
+                Row(RunBtn("Scan displays", async () =>
+                {
+                    var result = await adb.ListDisplays(serial, Token);
+                    if (generation != view) return;
+                    var found = Bridge.Displays(result);
+                    ids.ItemsSource = found;
+                    ids.SelectedIndex = 0;
+                    details.Text = string.Join("\n", result.Split('\n').Where(x => x.Contains("--display-id")));
+                    if (found.Length == 0) details.Text = result;
+                }), ids, Btn("Input only", () => Start(new(serial, Mode.Control, display)), true),
+                    Btn("Capture display", () => Start(new(serial, Mode.Display, display)))),
+                details),
+            Card(Text("Controls", 17, ink, true), Text($"Tap {prefs.Modifier} to release the mouse. F11 toggles fullscreen. {prefs.Modifier} + Q ends the scrcpy session. Ctrl + Shift + X stops a session when EasyDeX has focus.", 14, muted),
+                Btn("Streaming preferences", () => Navigate("Settings"))));
+    }
+
+    void Apps()
+    {
+        var serial = Serial;
+        var query = new TextBox();
+        var list = new ListBox { Height = 315 };
+        string[] packages = [];
+        void Filter()
+        {
+            list.ItemsSource = packages.Where(x => x.Contains(query.Text, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(prefs.Favorites.Contains).ThenBy(x => x)
+                .Select(x => prefs.Favorites.Contains(x) ? "★  " + x : x).ToArray();
+            list.SelectedIndex = 0;
+        }
+        string Selected() => (list.SelectedItem as string)?.TrimStart('★',' ') ?? throw new IOException("Select an app.");
+        query.TextChanged += (_,_) => Filter();
+        void Launch() => Start(new(serial, Mode.App, Package: Selected()));
+        list.MouseDoubleClick += (_,_) => _ = Guard(() => { Launch(); return Task.CompletedTask; });
+        Add(Card(Text("Launch in a separate window", 18, ink, true),
+            Text("Filter by package name. Starred apps appear first. Some apps cannot run on secondary displays.", 14, muted),
+            query, list, Row(Btn("Open in window", Launch, true),
+                RunBtn("Open on phone", async () => Notify(await adb.Shell(serial, $"monkey -p {Selected()} -c android.intent.category.LAUNCHER 1", Token))),
+                Btn("Toggle favorite", () =>
+                {
+                    var name = Selected();
+                    if (!prefs.Favorites.Remove(name)) prefs.Favorites.Add(name);
+                    Save(); Filter();
+                }))));
+        _ = Guard(async () =>
+        {
+            var result = await adb.Shell(serial, "cmd package query-activities --brief --components -a android.intent.action.MAIN -c android.intent.category.LAUNCHER", Token);
+            packages = result.Split('\n').Select(x => x.Trim().Split('/')[0])
+                .Where(x => Regex.IsMatch(x, @"^[a-zA-Z][a-zA-Z0-9_.]+$")).Distinct().ToArray();
+            Filter();
+        });
+    }
+
+    string CapturePath(string ext)
+    {
+        Directory.CreateDirectory(prefs.Captures);
+        return Path.Combine(prefs.Captures, $"EasyDeX-{DateTime.Now:yyyyMMdd-HHmmss-fff}.{ext}");
+    }
+    void Captures()
+    {
+        Add(Card(Text("Capture the phone screen", 18, ink, true),
+            Text("Recording opens a new mirror session. Close its window or press Stop to finish. Android may block protected video or audio.", 14, muted),
+            Row(RunBtn("Screenshot", async () =>
+            {
+                using var data = new MemoryStream();
+                await adb.Run(["-s", Serial, "exec-out", "screencap", "-p"], Token, binary: data);
+                data.Position = 0;
+                var image = new PngBitmapDecoder(data, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+                var path = CapturePath("png");
+                await File.WriteAllBytesAsync(path, data.ToArray(), Token);
+                if (prefs.Clipboard) Clipboard.SetImage(image);
+                Notify("Saved " + path);
+            }, true),
+            Btn("Record screen", () => Start(new(Serial, Mode.Record, Recording: CapturePath("mkv")))),
+            Btn("Record audio", () => Start(new(Serial, Mode.Audio, Recording: CapturePath("mka"))))),
+            Text(prefs.Captures, 13, muted), Btn("Open folder", () => { Directory.CreateDirectory(prefs.Captures); Open(prefs.Captures); })));
+    }
+    void ReadClipboard()
+    {
+        if (!prefs.History || !prefs.Clipboard || running == null) return;
+        try
+        {
+            var value = Clipboard.GetText();
+            if (value.Length is 0 or > 10000 || clips.FirstOrDefault() == value) return;
+            clips.Remove(value); clips.Insert(0,value);
+            if (clips.Count > 12) clips.RemoveAt(12);
+            if (page == "Clipboard") history.Items.Refresh();
+        }
+        catch (System.Runtime.InteropServices.COMException) { }
+    }
+    readonly ListBox history = new() { Height = 180 };
+    void Clipboards()
+    {
+        if (history.Parent is Panel panel) panel.Children.Remove(history);
+        history.ItemsSource = clips;
+        Add(Card(Text("Shared clipboard", 18, ink, true),
+            Text("In scrcpy sessions, copy text on Android to bring it to Windows. Paste with Ctrl+V in the stream to send text back. Changing sync stops the current stream.", 14, muted),
+            Toggle("Synchronize text", prefs.Clipboard, v => { prefs.Clipboard = v; Stop(); if (!v) clips.Clear(); history.Items.Refresh(); }),
+            RunBtn("Send clipboard image to Downloads", async () =>
+            {
+                var image = Clipboard.GetImage() ?? throw new IOException("Copy an image on Windows first.");
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(image));
+                var path = CapturePath("png");
+                using (var file = File.Create(path)) png.Save(file);
+                await QueuePaths([path], "/sdcard/Download");
+            })),
+            Card(Toggle("Remember the last 12 copied texts in memory during sessions", prefs.History, v =>
+            { prefs.History = v; if (!v) clips.Clear(); history.Items.Refresh(); }),
+                history, Row(Btn("Copy again", () => { if (history.SelectedItem is string s) Clipboard.SetText(s); }),
+                    Btn("Clear", () => { clips.Clear(); history.Items.Refresh(); }))));
+    }
+}

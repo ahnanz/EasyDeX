@@ -1,0 +1,19 @@
+# Windows 11 / Galaxy S23 Ultra validation
+
+Run on a test folder with expendable data. Record Windows build, firmware, GPU and wireless adapter, scrcpy version and connection type. These checks require a physical phone.
+
+- [ ] Start with a fresh user profile. Confirm the installer, ZIP and verified tool setup. Check high DPI, keyboard navigation, dark/light themes and minimize/restore.
+- [ ] Reject then approve USB debugging. Pair wirelessly with the correct separate ports. Check disconnection, reauthorization, sleep/resume and switching between transports. Connect a second phone and verify inputs never redirect to it.
+- [ ] Mirror with UHID. Test typing, right click, wheel, drag, copy/paste and releasing capture with Alt. Confirm sound and clipboard opt-out.
+- [ ] Start Android desktop and identify the actual launcher. Start an Android app and verify behavior when closing the virtual display.
+- [ ] Launch Windows Wireless Display and start DeX from the phone. Compare display lists before/after. Verify pointer and keyboard reach the DeX desktop rather than the handset. Test input-only and secondary capture separately. Repeat over USB and wireless ADB.
+- [ ] Transfer zero-byte, multi-gigabyte, Unicode, quoted and nested files. Drag both ways between panes and Explorer. Verify with independent hashes, name conflicts, no-space failure, cable removal, cancellation, pause/resume and retry.
+- [ ] Check capture playback, app switching and tray cleanup. Review exported diagnostics for private data.
+- [ ] Measure sustained frame rate, thermal behavior and latency under congestion; run an eight-hour session before marking a stable release.
+
+## Wireless comparison
+
+1. Fix phone position, access point, Windows refresh rate, and brightness. Test a repeating scrolling workload with the same app. Idle Android screens do not produce continuous frames.
+2. Compare manual Balanced (1080p / 12 Mbps) with Optimize Wi-Fi enabled. Collect at least 12 ADB samples per run. Record resolution, bitrate target, displayed FPS and any skipped frames.
+3. Repeat during a large upload and download with transfer pacing enabled, then disabled. Pause between runs. Check audio underruns and Wi-Fi disconnects.
+4. For actual input latency, film the mouse button and the changing pixels on the PC monitor together at high frame rate. Count frames between click and visible response; report median and p95 over 30 clicks. Test native Wireless DeX separately.

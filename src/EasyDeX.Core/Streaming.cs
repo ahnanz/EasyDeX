@@ -1,0 +1,75 @@
+namespace EasyDeX.Core;
+
+public enum Mode { Mirror, Desktop, Display, Control, App, Record, Audio }
+public record Profile(string Name, int Size, int Fps, int Mbps)
+{
+    public static readonly Profile[] Presets = [
+        new("Balanced", 1920, 60, 12), new("Power saving", 1280, 30, 4),
+        new("High quality", 2560, 60, 24), new("Low latency", 1920, 60, 8)
+    ];
+}
+
+public class Settings
+{
+    public string Theme { get; set; } = "System";
+    public Profile Quality { get; set; } = Profile.Presets[0];
+    public string Codec { get; set; } = "h264";
+    public string Decoder { get; set; } = "auto";
+    public string Modifier { get; set; } = "lalt";
+    public bool Audio { get; set; } = true;
+    public bool Clipboard { get; set; } = true;
+    public bool History { get; set; }
+    public bool Fullscreen { get; set; }
+    public bool Reconnect { get; set; } = true;
+    public bool Switch { get; set; }
+    public bool Adaptive { get; set; } = true;
+    public bool PrioritizeStream { get; set; } = true;
+    public bool Tray { get; set; }
+    public string Downloads { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+    public string Captures { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "EasyDeX");
+    public List<string> Favorites { get; set; } = [];
+    public List<string> Folders { get; set; } = ["/sdcard/Download", "/sdcard/DCIM"];
+    public string? LastEndpoint { get; set; }
+}
+
+public record Session(string Serial, Mode Mode, int Display = 0, string? Package = null, string? Recording = null)
+{
+    public IEnumerable<string> Arguments(Settings s, Profile? wireless = null)
+    {
+        var quality = wireless ?? s.Quality;
+        yield return $"--serial={Serial}";
+        yield return $"--window-title=EasyDeX  •  {Package ?? Mode.ToString()}";
+        yield return $"--shortcut-mod={s.Modifier}";
+        if (Mode != Mode.Audio)
+        {
+            yield return "--keyboard=uhid";
+            yield return "--mouse=uhid";
+        }
+        if (!s.Clipboard) yield return "--no-clipboard-autosync";
+        if (Display > 0) yield return $"--display-id={Display}";
+        if (!s.Audio && Mode != Mode.Audio || Mode == Mode.Control) yield return "--no-audio";
+        if (Recording != null) yield return $"--record={Recording}";
+        if (Mode is Mode.Control or Mode.Audio)
+        {
+            yield return "--no-video";
+            if (Mode == Mode.Audio) yield return "--no-control";
+            yield break;
+        }
+        if (Mode is Mode.Desktop or Mode.App)
+        {
+            yield return $"--new-display={quality.Size}x{quality.Size * 9 / 16}/160";
+            yield return "--vd-desktop-mode";
+            yield return "--no-vd-destroy-content";
+            if (Package != null) yield return $"--start-app={Package}";
+        }
+        if (s.Fullscreen) yield return "--fullscreen";
+        yield return $"--max-size={quality.Size}";
+        yield return $"--video-codec={(wireless == null ? s.Codec : "h264")}";
+        yield return "--video-buffer=0";
+        if (wireless != null && s.Audio) yield return "--audio-buffer=35";
+        yield return $"--max-fps={quality.Fps}";
+        yield return $"--video-bit-rate={quality.Mbps}M";
+        yield return $"--hwdec={s.Decoder}";
+        yield return "--print-fps";
+    }
+}
