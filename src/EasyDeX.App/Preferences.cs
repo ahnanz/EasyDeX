@@ -15,6 +15,7 @@ public partial class MainWindow
         var fpsLimit = new TextBox { Text = prefs.Quality.Fps.ToString(), Width = 70 };
         var rate = new TextBox { Text = prefs.Quality.Mbps.ToString(), Width = 70 };
         var cap = new TextBox { Text = prefs.CustomKiB.ToString(), Width = 110 };
+        var dropPath = new TextBox { Text = prefs.DropFolder };
         FrameworkElement ChoiceField(string label, string[] options, string value, Action<string> change) =>
             Stack(Text(label, 12, muted), Choice(options, value, v => _ = Guard(() =>
             {
@@ -33,6 +34,14 @@ public partial class MainWindow
             Toggle("Minimize to the notification area", prefs.Tray, v => prefs.Tray = v),
             Toggle("Reconnect after interruptions", prefs.Reconnect, v => prefs.Reconnect = v),
             Toggle("Prefer USB and switch transports for the same phone", prefs.Switch, v => prefs.Switch = v)),
+            Card(Text("Desktop & input", 17, ink, true),
+                ChoiceField("Mouse mode", ["Seamless", "Captured (UHID)"], prefs.CaptureMouse ? "Captured (UHID)" : "Seamless",
+                    value => prefs.CaptureMouse = value != "Seamless"),
+                Text("Seamless uses the Windows pointer and absolute positions. Use captured mode for relative input in games. Input-only sessions always use capture.", 13, muted),
+                Toggle("Route typing and the on-screen keyboard to the virtual desktop", prefs.LocalKeyboard, v => prefs.LocalKeyboard = v),
+                Text("Disable for physical keyboard emulation if your keyboard layout requires it. Changes apply at session start.", 13, muted),
+                Toggle("Show Files and phone controls on the stream", prefs.StreamDock, v => prefs.StreamDock = v),
+                Toggle("Show FPS, skipped frames and ADB round trips", prefs.PerformanceOverlay, v => prefs.PerformanceOverlay = v)),
             Card(Text("Streaming", 17, ink, true), Text("Changes apply to the next session. Desktop width also sets mirror resolution limit.", 13, muted),
                 Row(ChoiceField("Profile", Profile.Presets.Select(x => x.Name).Append("Custom").ToArray(), prefs.Quality.Name,
                     v => { if (v != "Custom") { prefs.Quality = Profile.Presets.First(x => x.Name == v); Navigate(page); } }),
@@ -54,10 +63,21 @@ public partial class MainWindow
                 Toggle("Optimize Wi-Fi for low delay (overrides profile & codec)", prefs.Adaptive, v => prefs.Adaptive = v),
                 Text("Uses H.264 at up to 60 FPS. Selects 720p, 900p or 1080p from recent ADB round trips when launching a stream. Turn off to use manual settings.", 13, muted)),
             Card(Text("Phone display  ·  Mirror & Android desktop", 17, ink, true),
-                Toggle("Keep Android awake while streaming", prefs.KeepDesktopActive, v => prefs.KeepDesktopActive = v),
+                Toggle("Keep phone awake when mirroring", prefs.KeepDesktopActive, v => prefs.KeepDesktopActive = v),
                 Toggle("Side button controls phone screen only (experimental)", prefs.SideButton, v => prefs.SideButton = v),
-                Text("On the next session, a side-button sleep request wakes Android again and darkens the phone panel. Press again to show it. Includes keep-awake. For phones with lock type None; a lock screen may still require you to unlock.", 13, muted)),
+                Text("Virtual desktops stay active independently. Left Alt+C requests phone panel off, Left Alt+Shift+C restores it. Side-button mode attempts to wake Android after a power-button sleep and toggle the panel. It cannot dismiss a lock screen.", 13, muted)),
             Card(Text("EasyTransfer", 17, ink, true),
+                Text("Stream drop folder (existing shared storage folder)", 13, muted), dropPath,
+                RunBtn("Set drop folder", async () =>
+                {
+                    var value = dropPath.Text.TrimEnd('/');
+                    var safe = Paths.Quote(value);
+                    if (await adb.Shell(Serial, $"if [ -d {safe} ]; then echo yes; fi", Token) != "yes")
+                        throw new IOException("Choose an existing folder under /sdcard.");
+                    prefs.DropFolder = value;
+                    Save();
+                    Notify("Drop folder saved. Restart the stream to apply.");
+                }),
                 ChoiceField("Transfer speed", ["Maximum speed", "Adaptive","Custom"], prefs.TransferMode,
                     v => { prefs.TransferMode = v; UpdateLink(); }),
                 Text("Maximum speed removes limits. Adaptive slows copies only when Wi-Fi latency stays high during video streaming. Custom applies to USB and Wi-Fi.", 13, muted),
@@ -83,7 +103,9 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Height = 310 };
         string Summary() => $"EasyDeX {ReleaseVersion}  ·  {Environment.OSVersion}\nTools installed: {adb.Ready}\n" +
             $"{system.Text}\nBattery: {battery.Text}   Free: {space.Text}   ADB: {link}\n" +
-            $"Session: {running?.Mode.ToString() ?? "Idle"}  {fps}   Profile: {prefs.Quality.Name}\n";
+            $"Session: {running?.Mode.ToString() ?? "Idle"}  {fps}   Profile: {prefs.Quality.Name}\n" +
+            $"Virtual display: {desktopId?.ToString() ?? "—"}   Input: {(running == null ? "—" : activeInput)}\n" +
+            $"Side-button mode: {prefs.SideButton}   Panel helper: {(panelControl == null ? "Idle" : "Started")}\n";
         report.Text = Summary() + "\n" + string.Join("\n", log);
         Add(Card(Text("Connection report", 17, ink, true),
             Text("Review before sharing. Logs and display details may include device IDs, network addresses or local paths.", 13, muted),
@@ -92,8 +114,11 @@ public partial class MainWindow
                 var serial = Serial;
                 var data = new StringBuilder(Summary());
                 data.AppendLine(await adb.Run(["version"], Token));
-                data.AppendLine(await adb.Shell(serial, "getprop ro.product.model; getprop ro.build.version.sdk; ls -l /dev/uhid", Token));
-                data.AppendLine(await adb.ListDisplays(serial, Token));
+                data.AppendLine(await adb.Shell(serial, "getprop ro.product.model; getprop ro.build.version.sdk; ls -l /dev/uhid; " +
+                    "dumpsys power | grep -E 'mWakefulness=|mLastSleepReason=|mLastWakeReason=|Display Power:|groupId='; " +
+                    "dumpsys display | grep -E 'mDisplayId=|mDisplayGroupId=|mScreenState=|mDisplayState=|EasyDeX' | head -80; " +
+                    "dumpsys window displays | grep -E 'mTopFocusedDisplayId|mDisplayId=' | head -20; true", Token));
+                if (running == null) data.AppendLine(await adb.ListDisplays(serial, Token));
                 report.Text = data.AppendLine(string.Join("\n",log)).ToString();
             }, true), Btn("Export report", () =>
             {

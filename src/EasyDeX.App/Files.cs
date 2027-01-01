@@ -97,7 +97,7 @@ public partial class MainWindow
             processing = paused = false;
             progressBar.Value = 0;
             transferStatus.Text = failed.Count == 0 ? "Queue complete" : $"{failed.Count} incomplete · Retry to copy again";
-            Notify(transferStatus.Text);
+            StreamNotice(transferStatus.Text);
             if (page == "EasyTransfer" && reloadFiles != null) await reloadFiles();
         }
     }

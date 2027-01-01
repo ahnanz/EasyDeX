@@ -16,6 +16,11 @@ public class Settings
     public string Codec { get; set; } = "h264";
     public string Decoder { get; set; } = "auto";
     public string Modifier { get; set; } = "lalt";
+    public bool CaptureMouse { get; set; }
+    public bool LocalKeyboard { get; set; } = true;
+    public bool StreamDock { get; set; } = true;
+    public bool PerformanceOverlay { get; set; }
+    public string DropFolder { get; set; } = "/sdcard/Download";
     public bool Audio { get; set; } = true;
     public bool Clipboard { get; set; } = true;
     public bool History { get; set; }
@@ -37,6 +42,10 @@ public class Settings
 
 public record Session(string Serial, Mode Mode, int Display = 0, string? Package = null, string? Recording = null)
 {
+    public bool Virtual => Mode is Mode.Desktop or Mode.App;
+    public bool Video => Mode is not (Mode.Audio or Mode.Control);
+    public bool Captured(Settings settings) => Mode == Mode.Control || settings.CaptureMouse;
+
     public IEnumerable<string> Arguments(Settings s, Profile? wireless = null)
     {
         var quality = wireless ?? s.Quality;
@@ -45,8 +54,15 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
         yield return $"--shortcut-mod={s.Modifier}";
         if (Mode != Mode.Audio)
         {
-            yield return "--keyboard=uhid";
-            yield return "--mouse=uhid";
+            // The SDK path sets the virtual display ID on every key event,
+            // rather than relying on the last focused physical keyboard.
+            yield return Virtual && s.LocalKeyboard ? "--keyboard=sdk" : "--keyboard=uhid";
+            if (Captured(s)) yield return "--mouse=uhid";
+            else
+            {
+                yield return "--mouse=sdk";
+                yield return "--mouse-bind=++++:bhsn";
+            }
         }
         if (!s.Clipboard) yield return "--no-clipboard-autosync";
         if (Display > 0) yield return $"--display-id={Display}";
@@ -58,14 +74,18 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
             if (Mode == Mode.Audio) yield return "--no-control";
             yield break;
         }
-        if (Mode is Mode.Desktop or Mode.App)
+        Paths.Quote(s.DropFolder);
+        yield return "--push-target=" + s.DropFolder.TrimEnd('/') + "/";
+        if (Virtual)
         {
             yield return $"--new-display={quality.Size}x{quality.Size * 9 / 16}/160";
+            yield return "--vd-name=EasyDeX";
+            if (s.LocalKeyboard) yield return "--display-ime-policy=local";
             yield return "--vd-desktop-mode";
             yield return "--no-vd-destroy-content";
             if (Package != null) yield return $"--start-app={Package}";
         }
-        if (Mode is Mode.Mirror or Mode.Desktop && (s.KeepDesktopActive || s.SideButton))
+        if (Virtual || Mode == Mode.Mirror && (s.KeepDesktopActive || s.SideButton))
             yield return "--keep-active";
         if (s.Fullscreen) yield return "--fullscreen";
         yield return $"--max-size={quality.Size}";

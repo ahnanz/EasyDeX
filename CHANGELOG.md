@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1-alpha
+
+- Seamless absolute mouse input by default, optional captured mode, and virtual-display keyboard routing.
+- Stream Files drawer, Explorer drop target, configurable drop folder and transfer notifications.
+- Alt+C panel control, separate scrcpy display-zero helper, and experimental side-button recovery.
+- Optional FPS/ADB overlay, reduced background polling and updated display diagnostics.
+
 ## 0.2.0-alpha
 
 - Maximum-speed transfers by default with optional Adaptive and Custom modes, rolling throughput, ETA and a separate verification phase.

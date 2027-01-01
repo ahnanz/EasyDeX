@@ -1,5 +1,14 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.2.1-alpha priority checks
+
+- [ ] Use Desktop, focus a document on the PC, open a different app on the handset and type in both. Check that keys go to the correct display. Rotate the handset and use Home/Back; note any effect on desktop focus or orientation.
+- [ ] In Desktop and Mirror, compare Seamless with Captured (UHID) during app startup, rapid scrolling and CPU-heavy work. Record pointer jumps separately from frame skips. Enable the performance overlay for a comparison.
+- [ ] Try Left Alt+C and Left Alt+Shift+C with the stream focused. Check Ctrl+C still copies and that Alt+C works normally in other Windows applications.
+- [ ] On a phone with lock type None, enable the experimental side-button setting before starting the desktop. Press the side button twice, allowing recovery between presses. If blank, collect **Diagnostics → Check device** while blank, then again after handset wake. Repeat with Mirror.
+- [ ] Drag a non-APK file onto the streaming video, wait for the destination and release. Check Downloads, SHA-256 verification and completion toast. Repeat with a folder. Then click **Files** on the video and drag phone files out of the drawer into Explorer.
+- [ ] Confirm QR pairing and unrestricted transfers still work. Stop a session with the phone dark and ensure the panel is restored, the tool windows close and no helper remains running.
+
 ## 0.2.0-alpha priority checks
 
 - [ ] Upgrade with an existing 0.1 profile; check Maximum speed, transfer a 500 MB file in each direction during desktop use, compare to the reported 16 MB/s baseline and confirm input stays responsive.

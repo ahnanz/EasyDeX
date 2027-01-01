@@ -2,7 +2,7 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.2.0-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.2.1-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
 
 | Release stage | Versions | Example tag |
 | --- | --- | --- |
@@ -16,25 +16,31 @@ Windows 11 x64 companion for Galaxy phones. **0.2.0-alpha** targets the S23 Ultr
 2. Open **Connect → Set up EasyDeX**. The first run requires internet access to fetch the official scrcpy 5.2 Windows archive with ADB. The app checks SHA-256 before extracting it.
 3. On the phone, tap **Settings → About phone → Software information → Build number** seven times.
 4. For USB, enable **Developer options → USB debugging**, use a data cable and approve the computer. For Wi-Fi, join the same network. Click **Connect → Show QR code** on the PC. On the phone, use **Developer options → Wireless debugging → Pair device with QR code**. The QR session expires after two minutes. If mDNS discovery fails, choose **Pair device with pairing code**, then use the separate connection address from the main Wireless debugging screen.
-5. Select the authorized connection in the top right. Try **Home → Start mirroring**. Tap **left Alt** to release the mouse, **F11** for fullscreen, or **left Alt + Q** to end a session.
+5. Select the authorized connection in the top right. Try **Displays → Start desktop** or **Home → Start mirroring**. By default the Windows pointer can leave the stream. Use **F11** for fullscreen or **left Alt + Q** to end a session.
 
 ## Displays
 
 | Mode | How it works |
 | --- | --- |
-| Mirror | scrcpy video, audio and UHID keyboard/mouse over USB or Wi-Fi. |
+| Mirror | scrcpy video, audio, UHID keyboard and absolute pointer over USB or Wi-Fi. The handset and PC show the same content. |
 | Android desktop | Requests an Android 17 virtual display with desktop eligibility. The phone chooses the launcher; this does not force Samsung DeX. |
 | Wireless DeX | Windows Wireless Display receives Miracast. Start DeX manually on the phone, select the PC, then scan displays and select the new ID in EasyDeX. Try **Input only** with the scrcpy control window focused, or **Capture display** if the display is capturable. |
 | Apps | Searches launchable Android packages and starts an app on a new virtual display. Star frequent apps. |
 
 Video opens in a separate scrcpy or Wireless Display window. Native DeX requires compatible Wi-Fi Direct hardware, drivers and phone firmware. USB provides ADB transport; a USB cable alone does not start Samsung DeX. Input routing on secondary displays depends on One UI. When changing the connection, a stream may restart. Recordings and secondary display IDs require manual restart.
 
-### Physical side button (experimental)
+### Desktop independence and phone power
 
-For phones with screen lock type **None**, enable **Settings → Phone display → Side button controls phone screen only** before opening Mirror or Android desktop. After a power-button sleep transition the helper requests wake, then turns off the handset panel. Press the button again to return to the phone. This keeps the device awake and accessible to the PC; it does not provide a secure lock. It never dismisses a lock screen. Android may briefly blank both screens, and One UI can restrict panel control. If unsupported, turn the option off and restart the session. **Keep Android awake** alone prevents idle sleep, not a physical side-button press.
+Desktop and App sessions target their virtual display with SDK key events, local IME, absolute pointer coordinates and scrcpy keep-active. The phone can still affect single-instance applications, shared clipboard, audio, lock screens and other system-wide state. Under **Settings → Desktop & input**, switch to **Captured (UHID)** for relative mouse input (tap left Alt to release). Disable display-targeted typing for a physical keyboard layout. Input-only sessions still use UHID.
+
+When the stream has focus, **Left Alt+C** turns off the phone panel and **Left Alt+Shift+C** restores it. Ctrl+C stays available for copy. Windows registers the Alt shortcuts while the stream is foreground; both Alt keys can match. The dock has matching buttons. These commands use a separate control-only instance of the bundled scrcpy 5.2 server on the handset's display 0, with no second video stream. The first request may take a moment.
+
+For phones with screen lock type **None**, optionally enable **Settings → Phone display → Side button controls phone screen only** before opening Mirror or Android desktop. This experimental mode watches for power-button sleep, requests wake, then switches the panel off. Press again to restore. Android stays accessible to the PC; this does not lock it. It never dismisses a lock screen. Both displays may briefly blank, and One UI may restrict panel control. Use **Diagnostics → Check device** during a failure to record power, display, focus and session information. Review before sharing.
 
 ## EasyTransfer
 
+- **Explorer → stream:** hold the drag over the video until the destination appears, then release, or drop on the Files control. These targets use the verified queue. When the native scrcpy window receives a drop instead, it pushes directly to the configured folder without queue verification and treats APKs as install requests. Default folder: `/sdcard/Download`. Change it under **Settings → EasyTransfer** before launching.
+- **Stream → Explorer:** click **Files** on the stream and drag selected items from that drawer to Explorer. This browses Android shared storage; dragging pixels out of arbitrary Android apps does not expose the underlying file to Windows.
 - Drag files and folders between panes or from Explorer onto the highlighted Galaxy pane. Run Explorer and EasyDeX at the same privilege level. Phone-to-Explorer drops use Windows virtual files. Requested files are staged and verified locally before opening their streams. Keep enough local disk space for staging and the final destination. For long paths or large exports use **Receive**.
 - **Settings → EasyTransfer** defaults to **Maximum speed**, including on upgrade. **Adaptive** limits transfer speed to 6 or 2 MiB/s only during sustained high ADB latency on Wi-Fi video sessions. Input-only sessions are exempt. **Custom** sets a KiB/s limit on either transport. Speed and remaining time use the last two seconds per queued file. SHA-256 verification follows transfer.
 - **Send** and **Receive** use a queue. Select multiple entries with Ctrl or Shift. Double-click folders to browse and files to copy. Use Copy/Cut and Paste across panes; Cut is for individual files only and requires confirmation before removing verified originals.
@@ -51,7 +57,7 @@ Settings include themes, profiles, codec, decoder, modifier key, capture/downloa
 
 Use **Displays → Sample link** before launching a Wi-Fi stream. For best results, use a nearby 5 or 6 GHz access point and, if available, connect the PC to that access point by Ethernet. Windows Wireless Display still needs a compatible Wi-Fi adapter for native DeX.
 
-EasyDeX samples a persistent ADB shell channel every two seconds. Median and 90th-percentile round trips are estimates of connection responsiveness, **not** input-to-screen latency or measured bandwidth. The default policy chooses a starting profile based on the most recent 12 samples:
+EasyDeX uses a persistent ADB shell channel. Two-second sampling pauses during streaming when neither the visible dashboard, performance overlay nor Adaptive transfers need it. Median and 90th-percentile round trips are estimates of connection responsiveness, **not** input-to-screen latency or measured bandwidth. The default policy chooses a starting profile based on the most recent 12 samples:
 
 | ADB round trips | Landscape desktop | H.264 target |
 | --- | --- | --- |

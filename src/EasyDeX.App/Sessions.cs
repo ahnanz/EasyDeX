@@ -8,8 +8,12 @@ public partial class MainWindow
     Process? stream;
     CancellationTokenSource? panel;
     Task panelTask = Task.CompletedTask;
+    PanelControl? panelControl;
+    int? desktopId;
+    string activeInput = "";
+    StreamTools? streamTools;
 
-    async Task MonitorPanel(Task previous, string serial, CancellationTokenSource scope)
+    async Task MonitorPanel(Task previous, PanelControl controller, bool watch, CancellationTokenSource scope)
     {
         using (scope)
         {
@@ -17,11 +21,43 @@ public partial class MainWindow
             {
                 await previous;
                 if (!scope.IsCancellationRequested)
-                    await PanelControl.Monitor(adb, serial, Notify, scope.Token);
+                    await controller.Run(watch, scope.Token);
             }
-            catch (Exception ex) { if (!scope.IsCancellationRequested) Notify(ex.Message); }
-            finally { if (panel == scope) panel = null; }
+            catch (Exception ex)
+            {
+                if (!scope.IsCancellationRequested)
+                    StreamNotice("Panel control: " + (ex is OperationCanceledException ? "Phone did not confirm the power change." : ex.Message));
+            }
+            finally { if (panel == scope) { panel = null; panelControl = null; } }
         }
+    }
+
+    void StreamNotice(string text)
+    {
+        Notify(text);
+        streamTools?.ShowMessage(text);
+    }
+    void PanelPower(bool visible)
+    {
+        if (running is not { Mode: Mode.Mirror or Mode.Desktop or Mode.App } session) return;
+        if (panelControl == null) BeginPanel(session, false);
+        panelControl!.SetVisible(visible);
+    }
+    void BeginPanel(Session session, bool watch)
+    {
+        panel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var owner = panel;
+        panelControl = new PanelControl(adb, session.Serial, message => { if (panel == owner) StreamNotice(message); });
+        panelTask = MonitorPanel(panelTask, panelControl, watch, panel);
+    }
+    void EndTools()
+    {
+        panel?.Cancel();
+        panel = null;
+        panelControl = null;
+        streamTools?.Dispose();
+        streamTools = null;
+        desktopId = null;
     }
     Session? running;
     (Session Session, string? Id)? pending;
@@ -43,9 +79,10 @@ public partial class MainWindow
 
     void Stop()
     {
-        panel?.Cancel();
+        EndTools();
         pending = null;
         var p = stream;
+        timer.Interval = TimeSpan.FromSeconds(4);
         stream = null;
         running = null;
         SessionBar();
@@ -76,15 +113,19 @@ public partial class MainWindow
         var p = Process.Start(info) ?? throw new IOException("scrcpy did not start.");
         stream = p;
         running = session;
-        if (prefs.SideButton && session.Mode is Mode.Desktop or Mode.Mirror)
+        if (prefs.SideButton && session.Mode is Mode.Desktop or Mode.Mirror) BeginPanel(session, true);
+        if (session.Mode is Mode.Desktop or Mode.Mirror or Mode.App)
         {
-            panel = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            panelTask = MonitorPanel(panelTask, session.Serial, panel);
+            try { streamTools = new StreamTools(this, p, session); }
+            catch (Exception e) { Notify("Stream controls unavailable: " + e.Message); }
         }
+        activeInput = session.Mode == Mode.Audio ? "Audio only" :
+            (session.Captured(prefs) ? "UHID mouse" : "Absolute mouse") +
+            (session.Virtual && prefs.LocalKeyboard ? " · display-targeted keys" : " · UHID keys");
         fps = "";
         SessionBar();
         var quality = wireless ?? prefs.Quality;
-        Notify($"Starting {session.Mode}   ·   {quality.Name}   ·   {quality.Mbps} Mbps target   ·   {prefs.Modifier} releases the pointer.");
+        Notify($"Starting {session.Mode}   ·   {quality.Name}   ·   {activeInput}");
         _ = Guard(() => Watch(p, session));
     }
 
@@ -98,6 +139,13 @@ public partial class MainWindow
                 while (await reader.ReadLineAsync() is string line)
                 {
                     if (stream != p) continue;
+                    if (session.Virtual && Regex.Match(line, @"New display: .*\(id=(\d+)\)") is { Success: true } id)
+                        desktopId = int.Parse(id.Groups[1].Value);
+                    if (line.Contains("Pushing ") || line.Contains("Installing "))
+                        StreamNotice("Sending drop to Android…");
+                    if (line.Contains("successfully pushed to") || line.Contains("successfully installed") ||
+                        line.Contains("Failed to push") || line.Contains("Failed to install"))
+                        StreamNotice(line);
                     if (Regex.Match(line, @"\d+ fps(?: \(\+\d+ frames skipped\))?", RegexOptions.IgnoreCase) is { Success: true } match)
                     {
                         fps = match.Value;
@@ -108,9 +156,10 @@ public partial class MainWindow
             }
             await Task.WhenAll(Pump(p.StandardOutput), Pump(p.StandardError), p.WaitForExitAsync());
             if (stream != p) return;
-            panel?.Cancel();
+            EndTools();
             stream = null;
             running = null;
+            timer.Interval = TimeSpan.FromSeconds(4);
             if (p.ExitCode == 2 && prefs.Reconnect && session.Recording == null)
             {
                 pending = (session, identity);
@@ -162,7 +211,8 @@ public partial class MainWindow
                 }), ids, Btn("Input only", () => Start(new(serial, Mode.Control, display)), true),
                     Btn("Capture display", () => Start(new(serial, Mode.Display, display)))),
                 details),
-            Card(Text("Controls", 17, ink, true), Text($"Tap {prefs.Modifier} to release the mouse. F11 toggles fullscreen. {prefs.Modifier} + Q ends the scrcpy session. Ctrl + Shift + X stops a session when EasyDeX has focus.", 14, muted),
+            Card(Text("Controls", 17, ink, true), Text($"Left Alt+C turns off the phone panel. Left Alt+Shift+C restores it. F11 toggles fullscreen. In capture mode tap {prefs.Modifier} to release the mouse.", 14, muted),
+                Text("Drop files on the stream to send them. Use Files on the stream to drag phone files into Explorer.", 14, muted),
                 Btn("Streaming preferences", () => Navigate("Settings"))));
     }
 

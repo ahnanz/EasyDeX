@@ -1,0 +1,297 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace EasyDeX;
+
+public partial class MainWindow
+{
+    // The video surface belongs to SDL, not the WPF dashboard. Use an owned
+    // tool window so it follows this session without floating over other apps.
+    sealed class StreamTools : IDisposable
+    {
+        const int Off = 0x4510, On = 0x4511;
+        readonly MainWindow main;
+        readonly Process process;
+        readonly Session session;
+        readonly string destination;
+        readonly HwndSource host;
+        readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(160) };
+        readonly TextBlock message, performance;
+        readonly Window dock;
+        readonly CancellationTokenSource scope = new();
+        Window? drawer, dropSurface;
+        DateTime lastDrag;
+        nint video;
+        bool registered, disposed;
+        DateTime hideMessage;
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Rect { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct CursorPoint { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint window, StringBuilder name, int capacity);
+        [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(nint window, out Rect rect);
+        [DllImport("user32.dll")] static extern bool IsIconic(nint window);
+        [DllImport("user32.dll")] static extern bool IsWindow(nint window);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(nint window, int id, uint mods, uint key);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(nint window, int id);
+
+        public StreamTools(MainWindow main, Process process, Session session)
+        {
+            this.main = main;
+            this.process = process;
+            this.session = session;
+            destination = main.prefs.DropFolder;
+            host = (HwndSource)PresentationSource.FromVisual(main);
+            message = main.Text("", 12, main.ink);
+            performance = main.Text("", 12, main.muted);
+            message.MaxWidth = 300;
+            message.Visibility = performance.Visibility = Visibility.Collapsed;
+            var files = main.Btn("Files", ToggleDrawer);
+            files.ToolTip = $"Drag files out to Explorer, or drop here to send to {destination}";
+            var panelOff = main.Btn("Screen off", () => main.PanelPower(false));
+            var panelOn = main.Btn("On", () => main.PanelPower(true));
+            foreach (var button in new[] { files, panelOff, panelOn })
+                button.Padding = new Thickness(9, 5, 9, 5);
+            var buttons = Row(files, panelOff, panelOn);
+            buttons.Visibility = main.prefs.StreamDock ? Visibility.Visible : Visibility.Collapsed;
+            var box = main.Card(buttons, performance, message);
+            box.Padding = new Thickness(8,6,4,3);
+            message.Margin = performance.Margin = new Thickness(3,0,4,4);
+            dock = new Window
+            {
+                Title = "EasyDeX controls", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false, ShowActivated = false, SizeToContent = SizeToContent.WidthAndHeight,
+                Background = main.surface, Content = box, AllowDrop = true
+            };
+            AttachDrop(dock, () => destination, box);
+            host.AddHook(Hotkey);
+            timer.Tick += Tick;
+            timer.Start();
+        }
+
+        nint Hotkey(nint window, int msg, nint wparam, nint lparam, ref bool handled)
+        {
+            if (msg == 0x0312 && (wparam == Off || wparam == On) && video != 0 &&
+                GetForegroundWindow() == video && main.stream == process)
+            {
+                handled = true;
+                main.PanelPower(wparam == On);
+            }
+            return 0;
+        }
+
+        void SetKeys(bool active)
+        {
+            if (registered == active) return;
+            registered = active;
+            if (active)
+            {
+                // MOD_NOREPEAT | MOD_ALT, with and without MOD_SHIFT.
+                var off = RegisterHotKey(host.Handle, Off, 0x4001, 'C');
+                var on = RegisterHotKey(host.Handle, On, 0x4005, 'C');
+                if (!off || !on) ShowMessage("Alt+C shortcut conflict. Use the Screen off and On buttons.");
+            }
+            else
+            {
+                UnregisterHotKey(host.Handle, Off);
+                UnregisterHotKey(host.Handle, On);
+            }
+        }
+
+        void Tick(object? sender, EventArgs args)
+        {
+            if (disposed || main.stream != process || process.HasExited) { Dispose(); return; }
+            if (video == 0)
+            {
+                process.Refresh();
+                video = process.MainWindowHandle;
+                if (video == 0) return;
+                new WindowInteropHelper(dock).Owner = video;
+            }
+            if (!IsWindow(video)) { Dispose(); return; }
+            SetKeys(GetForegroundWindow() == video);
+            UpdateDropSurface();
+            bool toast = DateTime.UtcNow < hideMessage;
+            if (IsIconic(video) || !(toast || main.prefs.StreamDock || main.prefs.PerformanceOverlay))
+            {
+                if (dock.IsVisible) dock.Hide();
+                return;
+            }
+            message.Visibility = toast ? Visibility.Visible : Visibility.Collapsed;
+            performance.Visibility = main.prefs.PerformanceOverlay ? Visibility.Visible : Visibility.Collapsed;
+            if (main.prefs.PerformanceOverlay)
+                performance.Text = $"{main.fps}   ·   ADB {main.link.Median:0.#} ms";
+            if (!dock.IsVisible) dock.Show();
+            var handle = new WindowInteropHelper(dock).Handle;
+            if (GetWindowRect(video, out var target) && GetWindowRect(handle, out var bounds))
+            {
+                int x = Math.Max(target.Left, target.Right - (bounds.Right - bounds.Left) - 18);
+                int y = target.Bottom - (bounds.Bottom - bounds.Top) - 18;
+                if (bounds.Left != x || bounds.Top != y)
+                    SetWindowPos(handle, 0, x, y, 0, 0, 0x15); // NOSIZE | NOZORDER | NOACTIVATE
+            }
+        }
+
+        // Only cover SDL during Explorer drags. Normal mouse movement and Android
+        // gestures continue going straight to scrcpy without WPF hit testing.
+        void UpdateDropSurface()
+        {
+            if (!IsIconic(video) && GetAsyncKeyState(1) < 0 && GetCursorPos(out var point) &&
+                GetWindowRect(video, out var r) && point.X >= r.Left && point.X < r.Right &&
+                point.Y >= r.Top && point.Y < r.Bottom)
+            {
+                var name = new StringBuilder(80);
+                GetClassName(GetForegroundWindow(), name, name.Capacity);
+                if (name.ToString() is "CabinetWClass" or "ExploreWClass" or "Progman" or "WorkerW")
+                {
+                    lastDrag = DateTime.UtcNow;
+                    if (dropSurface == null)
+                    {
+                        var label = main.Text($"Drop to copy to Android\n{destination}", 18, main.ink, true);
+                        label.HorizontalAlignment = HorizontalAlignment.Center;
+                        label.TextAlignment = TextAlignment.Center;
+                        var target = main.Card(label);
+                        ((StackPanel)target.Child).VerticalAlignment = VerticalAlignment.Center;
+                        dropSurface = new Window
+                        {
+                            Title = "EasyDeX transfer", WindowStyle = WindowStyle.None, ShowActivated = false,
+                            ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize, Background = main.surface,
+                            Content = target, Opacity = .83
+                        };
+                        new WindowInteropHelper(dropSurface).Owner = video;
+                        AttachDrop(dropSurface, () => destination, target);
+                    }
+                    if (!dropSurface.IsVisible)
+                    {
+                        var hwnd = new WindowInteropHelper(dropSurface).EnsureHandle();
+                        SetWindowPos(hwnd, 0, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, 0x14);
+                        dropSurface.Show();
+                    }
+                }
+            }
+            if (dropSurface?.IsVisible == true && DateTime.UtcNow - lastDrag > TimeSpan.FromMilliseconds(350))
+                dropSurface.Hide();
+        }
+
+        public void ShowMessage(string text)
+        {
+            if (disposed) return;
+            message.Text = text;
+            hideMessage = DateTime.UtcNow.AddSeconds(4);
+        }
+
+        void AttachDrop(Window window, Func<string> folder, Border highlight)
+        {
+            window.AllowDrop = true;
+            void Hover(object sender, DragEventArgs e)
+            {
+                var valid = e.AllowedEffects.HasFlag(DragDropEffects.Copy) && e.Data.GetDataPresent(DataFormats.FileDrop);
+                e.Effects = valid ? DragDropEffects.Copy : DragDropEffects.None;
+                highlight.Background = valid ? main.soft : main.surface;
+                e.Handled = true;
+            }
+            window.PreviewDragEnter += Hover;
+            window.PreviewDragOver += Hover;
+            window.PreviewDragLeave += (_,_) => highlight.Background = main.surface;
+            window.PreviewDrop += (_,e) =>
+            {
+                e.Handled = true;
+                highlight.Background = main.surface;
+                e.Effects = DragDropEffects.None;
+                if (disposed || main.phone?.Serial != session.Serial || !e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
+                if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+                e.Effects = DragDropEffects.Copy;
+                var target = folder();
+                if (window == dropSurface) window.Hide();
+                main.StreamNotice($"Queued {paths.Length} item(s) → {target}");
+                _ = main.Guard(() => main.QueuePaths(paths, target));
+            };
+        }
+
+        void ToggleDrawer()
+        {
+            if (drawer != null) { drawer.Close(); return; }
+            var folder = destination;
+            var location = main.Text(folder, 13, main.muted);
+            var list = new ListBox { Height = 300, SelectionMode = SelectionMode.Extended };
+            var transfers = new Transfers(main.adb, session.Serial, scope.Token, () => main.transferLimit);
+            int ticket = 0;
+            async Task Load(string path)
+            {
+                var request = ++ticket;
+                var items = await transfers.List(path);
+                if (ticket != request || disposed) return;
+                folder = location.Text = path;
+                list.ItemsSource = items;
+            }
+            list.MouseDoubleClick += (_,_) =>
+            {
+                if (list.SelectedItem is Entry { Folder: true } item)
+                    _ = main.Guard(() => Load(folder + "/" + Paths.Leaf(item.Name)));
+            };
+            Point? origin = null;
+            list.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                origin = null;
+                if (e.ClickCount != 1 || e.OriginalSource is not DependencyObject source ||
+                    ItemsControl.ContainerFromElement(list, source) is not ListBoxItem row) return;
+                origin = e.GetPosition(list);
+                if (row.IsSelected && list.SelectedItems.Count > 1 && Keyboard.Modifiers == ModifierKeys.None) e.Handled = true;
+            };
+            list.PreviewMouseLeftButtonUp += (_,_) => origin = null;
+            list.PreviewMouseMove += (_, e) =>
+            {
+                if (origin is not Point start || e.LeftButton != MouseButtonState.Pressed ||
+                    (e.GetPosition(list) - start).Length < SystemParameters.MinimumHorizontalDragDistance) return;
+                origin = null;
+                var selection = list.SelectedItems.Cast<Entry>().ToArray();
+                if (selection.Length == 0) return;
+                e.Handled = true;
+                Mouse.Capture(null);
+                try
+                {
+                    new ExplorerDrop(transfers, folder, selection, Path.Combine(Staging, Guid.NewGuid().ToString("N")),
+                        m => main.Dispatcher.Invoke(() => { if (!disposed) main.StreamNotice(m); })).Start();
+                }
+                catch (Exception ex) { main.StreamNotice(ex.Message); }
+            };
+            var body = main.Card(location, Row(
+                main.RunBtn("↑ Up", () => Load(folder == "/sdcard" ? folder : folder[..folder.LastIndexOf('/')])),
+                main.RunBtn("Refresh", () => Load(folder))), list,
+                main.Text("Drag to Explorer, or drop Windows files here. Double-click a folder to open it.", 13, main.muted));
+            drawer = new Window
+            {
+                Title = "EasyDeX  ·  Phone files", Content = body, Background = main.surface,
+                Width = 415, SizeToContent = SizeToContent.Height, ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize
+            };
+            new WindowInteropHelper(drawer).Owner = video;
+            AttachDrop(drawer, () => folder, body);
+            drawer.Closed += (_,_) => { drawer = null; ticket++; };
+            drawer.Show();
+            _ = main.Guard(() => Load(folder));
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            timer.Stop();
+            scope.Cancel();
+            scope.Dispose();
+            SetKeys(false);
+            if (!host.IsDisposed) host.RemoveHook(Hotkey);
+            drawer?.Close();
+            dropSurface?.Close();
+            dock.Close();
+        }
+    }
+}

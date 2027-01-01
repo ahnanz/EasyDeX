@@ -77,8 +77,17 @@ public partial class MainWindow : Window
             Stop();
             tray.Dispose();
         };
-        timer.Tick += async (_, _) => await Guard(Refresh);
-        samplingTimer.Tick += async (_,_) => await Guard(async () => { ReadClipboard(); await Probe(); });
+        timer.Tick += async (_, _) =>
+        {
+            timer.Interval = TimeSpan.FromSeconds(running == null || prefs.Switch ? 4 : 12);
+            await Guard(Refresh);
+        };
+        samplingTimer.Tick += async (_,_) => await Guard(async () =>
+        {
+            ReadClipboard();
+            if (running == null || prefs.PerformanceOverlay || prefs.TransferMode == "Adaptive" ||
+                IsActive && page is "Home" or "Displays" or "Diagnostics") await Probe();
+        });
         Loaded += async (_, _) =>
         {
             Navigate(adb.Ready ? "Home" : "Connect");

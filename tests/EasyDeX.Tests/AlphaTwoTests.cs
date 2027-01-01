@@ -60,10 +60,10 @@ public class AlphaTwoTests
     [InlineData(Mode.Desktop,true)]
     [InlineData(Mode.Control,false)]
     [InlineData(Mode.Audio,false)]
-    public void SessionPowerPolicyIsOptIn(Mode mode, bool enabled)
+    public void VirtualDesktopStaysActiveAndMirrorPowerPolicyIsOptIn(Mode mode, bool enabled)
     {
         var session = new Session("phone",mode);
-        Assert.DoesNotContain("--keep-active",session.Arguments(new()));
+        Assert.Equal(mode == Mode.Desktop, session.Arguments(new()).Contains("--keep-active"));
         Assert.Equal(enabled,session.Arguments(new() { SideButton = true }).Contains("--keep-active"));
     }
 }
