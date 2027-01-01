@@ -229,7 +229,6 @@ public partial class MainWindow : Window
     int view;
     void Navigate(string name)
     {
-        qrSession?.Cancel();
         page = Heading.Text = name;
         view++;
         Sidebar();

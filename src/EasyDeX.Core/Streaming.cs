@@ -23,10 +23,7 @@ public class Settings
     public bool Reconnect { get; set; } = true;
     public bool Switch { get; set; }
     public bool Adaptive { get; set; } = true;
-    public string TransferMode { get; set; } = "Maximum speed";
-    public int CustomKiB { get; set; } = 8192;
-    public bool KeepDesktopActive { get; set; }
-    public bool SideButton { get; set; }
+    public bool PrioritizeStream { get; set; } = true;
     public bool Tray { get; set; }
     public string Downloads { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
     public string Captures { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "EasyDeX");
@@ -65,8 +62,6 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
             yield return "--no-vd-destroy-content";
             if (Package != null) yield return $"--start-app={Package}";
         }
-        if (Mode is Mode.Mirror or Mode.Desktop && (s.KeepDesktopActive || s.SideButton))
-            yield return "--keep-active";
         if (s.Fullscreen) yield return "--fullscreen";
         yield return $"--max-size={quality.Size}";
         yield return $"--video-codec={(wireless == null ? s.Codec : "h264")}";

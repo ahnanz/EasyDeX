@@ -6,21 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace EasyDeX.Core;
 
-public sealed class TransferMeter
-{
-    readonly Queue<(long Time, long Bytes)> samples = new();
-
-    public (long Rate, TimeSpan? Remaining) Measure(long milliseconds, long bytes, long total)
-    {
-        if (bytes == 0) samples.Clear();
-        while (samples.Count != 0 && milliseconds - samples.Peek().Time > 2000) samples.Dequeue();
-        samples.Enqueue((milliseconds, bytes));
-        var first = samples.Peek();
-        var rate = (long)((bytes - first.Bytes) * 1000d / Math.Max(1, milliseconds - first.Time));
-        return (rate, rate > 0 && total > bytes ? TimeSpan.FromSeconds((total - bytes) / (double)rate) : null);
-    }
-}
-
 public record Entry(string Name, bool Folder, long Bytes)
 {
     public override string ToString() => Folder ? $"▸   {Name}" : $"     {Name}    ·    {Size(Bytes)}";
@@ -98,16 +83,14 @@ internal class Sync(Stream stream, CancellationToken token)
     }
 
     public async Task Copy(string serial, string remote, Stream local, bool upload, Action<long> progress, Func<bool> paused,
-        Func<int>? limit = null, IncrementalHash? digest = null)
+        Func<int>? limit = null)
     {
         await Connect("host:transport:" + serial);
         await Connect("sync:");
         var path = Encoding.UTF8.GetBytes(upload ? remote + ",33204" : remote);
         await Header(upload ? "SEND" : "RECV", path.Length);
         await stream.WriteAsync(path, token);
-        // Send each DATA header and payload in a single socket write.
-        byte[] data = new byte[65536 + 8];
-        if (upload) "DATA"u8.CopyTo(data);
+        byte[] data = new byte[65536];
         var pacer = new Pacer(limit);
         long bytes = 0;
         while (true)
@@ -116,11 +99,10 @@ internal class Sync(Stream stream, CancellationToken token)
             int n;
             if (upload)
             {
-                n = await local.ReadAsync(data.AsMemory(8, limit?.Invoke() is > 0 and < 1048576 ? 16384 : 65536), token);
+                n = await local.ReadAsync(data.AsMemory(0, limit?.Invoke() > 0 ? 16384 : data.Length), token);
                 if (n == 0) break;
-                digest?.AppendData(data, 8, n);
-                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), n);
-                await stream.WriteAsync(data.AsMemory(0, n + 8), token);
+                await Header("DATA", n);
+                await stream.WriteAsync(data.AsMemory(0, n), token);
             }
             else
             {
@@ -148,7 +130,7 @@ internal class Sync(Stream stream, CancellationToken token)
     }
 }
 
-public class Transfers(Bridge adb, string serial, CancellationToken token, Func<int>? limit = null, Action<Entry>? verifying = null)
+public class Transfers(Bridge adb, string serial, CancellationToken token, Func<int>? limit = null)
 {
     public async Task<Entry[]> List(string folder)
     {
@@ -200,33 +182,21 @@ public class Transfers(Bridge adb, string serial, CancellationToken token, Func<
         var source = upload ? pc : Path.Combine(local, temp);
         var quoted = Paths.Quote(target);
         progress(item, 0);
-        var published = false;
         try
         {
-            using var client = new TcpClient { NoDelay = true, SendBufferSize = 1048576, ReceiveBufferSize = 1048576 };
+            using var client = new TcpClient { NoDelay = true };
             await client.ConnectAsync("127.0.0.1", 5037, token);
-            using var uploadHash = upload ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
-            await using (var file = new FileStream(source, upload ? FileMode.Open : FileMode.CreateNew,
-                upload ? FileAccess.Read : FileAccess.Write, upload ? FileShare.Read : FileShare.None,
-                256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
-                await new Sync(client.GetStream(), token).Copy(serial, target, file, upload, n => progress(item,n), paused, limit, uploadHash);
-            verifying?.Invoke(item);
-            string digest;
+            await using (var file = upload ? File.OpenRead(source) : File.Open(source, FileMode.CreateNew, FileAccess.Write))
+                await new Sync(client.GetStream(), token).Copy(serial, target, file, upload, n => progress(item,n), paused, limit);
             var hash = adb.Shell(serial, $"sha256sum < {quoted}", token, 3600);
-            if (uploadHash != null) digest = Convert.ToHexString(uploadHash.GetHashAndReset());
-            else
-            {
-                await using var file = File.OpenRead(source);
-                var localHash = SHA256.HashDataAsync(file, token).AsTask();
-                await Task.WhenAll(hash, localHash);
-                digest = Convert.ToHexString(await localHash);
-            }
+            string digest;
+            await using (var file = File.OpenRead(source))
+                digest = Convert.ToHexString(await SHA256.HashDataAsync(file, token));
             if (!string.Equals(digest, (await hash).Split(' ')[0], StringComparison.OrdinalIgnoreCase))
                 throw new IOException("File verification failed. Please retry.");
             if (upload)
-                await adb.Shell(serial, $"[ ! -e {Paths.Quote(phone)} ] && mv -n {quoted} {Paths.Quote(phone)} && [ ! -e {quoted} ]", token);
+                await adb.Shell(serial, $"mv -n {quoted} {Paths.Quote(phone)} && [ ! -e {quoted} ]", token);
             else File.Move(source, pc);
-            published = true;
             if (cut)
             {
                 token.ThrowIfCancellationRequested();
@@ -246,11 +216,11 @@ public class Transfers(Bridge adb, string serial, CancellationToken token, Func<
         }
         finally
         {
-            if (!published && upload)
+            if (upload)
             {
                 try { await adb.Shell(serial, $"rm -f {quoted}", seconds: 5); } catch (IOException) { } catch (TimeoutException) { }
             }
-            else if (!published) File.Delete(source);
+            else File.Delete(source);
         }
     }
 

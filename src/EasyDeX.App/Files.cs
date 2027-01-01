@@ -52,25 +52,20 @@ public partial class MainWindow
             while (jobs.TryDequeue(out var job) && !Token.IsCancellationRequested)
             {
                 currentCopy = CancellationTokenSource.CreateLinkedTokenSource(Token);
-                var transfers = new Transfers(adb, job.Serial, currentCopy.Token, () => transferLimit,
-                    entry => Dispatcher.Invoke(() => transferStatus.Text = $"Verifying SHA-256   ·   {entry.Name}"));
+                var transfers = new Transfers(adb, job.Serial, currentCopy.Token, () => transferLimit);
                 var start = Stopwatch.StartNew();
-                var meter = new TransferMeter();
                 long last = 0;
                 void Report(Entry entry, long done)
                 {
                     if (done == 0) { start.Restart(); last = 0; }
                     var elapsed = start.ElapsedMilliseconds;
-                    if (done != 0 && elapsed - last < 250 && done != entry.Bytes) return;
+                    if (done != 0 && elapsed - last < 150 && done != entry.Bytes) return;
                     last = elapsed;
-                    var (rate, eta) = meter.Measure(elapsed, done, entry.Bytes);
-                    var speed = rate > 0 ? Entry.Size(rate) + "/s" : "Starting…";
-                    var remaining = eta is TimeSpan t ? $"   ·   {t:g} left" : "";
-                    Dispatcher.Invoke(() =>
+                    Dispatcher.BeginInvoke(() =>
                     {
                         progressBar.Value = entry.Bytes > 0 ? Math.Min(1, (double)done / entry.Bytes) : 0;
                         transferStatus.Text = $"{(job.Upload ? "Sending" : "Receiving")}  {entry.Name}    {progressBar.Value:P0}    " +
-                            $"{speed}{remaining}    ·    {jobs.Count} queued";
+                            $"{Entry.Size(done * 1000 / Math.Max(1,elapsed))}/s    ·    {jobs.Count} queued";
                     });
                 }
                 try
@@ -221,85 +216,54 @@ public partial class MainWindow
                 if (android) await Load(local, remote + "/" + Paths.Leaf(entry.Name));
                 else await Load(Path.Combine(local, entry.Name), remote);
             });
-            Point? down = null;
-            list.PreviewMouseLeftButtonDown += (_,e) =>
-            {
-                down = null;
-                if (e.OriginalSource is not DependencyObject source ||
-                    ItemsControl.ContainerFromElement(list, source) is not ListBoxItem item || e.ClickCount != 1) return;
-                down = e.GetPosition(list);
-                if (item.IsSelected && list.SelectedItems.Count > 1 && Keyboard.Modifiers == ModifierKeys.None)
-                    e.Handled = true;
-            };
-            list.PreviewMouseLeftButtonUp += (_,_) => down = null;
+            Point down = default;
+            list.PreviewMouseLeftButtonDown += (_,e) => down = e.GetPosition(list);
             list.PreviewMouseMove += (_,e) =>
             {
                 if (dragging == null && e.LeftButton == MouseButtonState.Pressed && list.SelectedItem != null &&
-                    down is Point origin && (e.GetPosition(list) - origin).Length > SystemParameters.MinimumHorizontalDragDistance)
+                    (e.GetPosition(list) - down).Length > 8)
                 {
-                    e.Handled = true;
-                    down = null;
-                    Mouse.Capture(null);
                     dragging = list;
                     var entries = Selected(list);
+                    var directory = remote;
+                    async Task<string[]> Stage()
+                    {
+                        var folder = Path.Combine(Staging, Guid.NewGuid().ToString());
+                        Directory.CreateDirectory(folder);
+                        Notify("Preparing verified copies for Explorer…");
+                        await Task.Run(async () =>
+                        {
+                            foreach (var entry in entries)
+                                await transfers.Copy(folder, directory, entry, false, (_,_) => {}, () => false);
+                        });
+                        Notify("Files ready for Explorer.");
+                        return Directory.GetFileSystemEntries(folder);
+                    }
                     try
                     {
-                        if (android)
-                            new ExplorerDrop(transfers, remote, entries, Path.Combine(Staging, Guid.NewGuid().ToString("N")),
-                                message => Dispatcher.Invoke(() => Notify(message))).Start();
-                        else
-                        {
-                            var data = new DataObject(DataFormats.FileDrop, entries.Select(x => Path.Combine(local, x.Name)).ToArray());
-                            DragDrop.DoDragDrop(list, data, DragDropEffects.Copy);
-                        }
+                        var data = android ? new DataObject(new ExplorerDrop(Stage, Notify)) :
+                            new DataObject(DataFormats.FileDrop, entries.Select(x => Path.Combine(local, x.Name)).ToArray());
+                        DragDrop.DoDragDrop(list, data, DragDropEffects.Copy);
                     }
                     catch (Exception ex) { Notify(ex.Message); }
                     finally { dragging = null; }
                 }
             };
+            list.Drop += (_,e) =>
+            {
+                if (dragging != null)
+                {
+                    if (dragging != list) _ = Guard(() => MoveAcross(android));
+                }
+                else if (android && e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+                    _ = Guard(() => QueuePaths(paths, remote));
+            };
             var up = RunBtn("↑", () => android ?
                 Load(local, remote == "/sdcard" ? remote : remote[..remote.LastIndexOf('/')]) :
                 Load(Directory.GetParent(local)?.FullName ?? local, remote));
-            var title = Text(android ? "Galaxy" : "This PC", 17, ink, true);
-            var pane = Card(title, path,
+            return Card(Text(android ? "Galaxy" : "This PC", 17, ink, true), path,
                 Row(up, RunBtn("Go", Go), RunBtn(android ? "← Receive" : "Send →", () => MoveAcross(!android), true)),
                 list);
-            pane.AllowDrop = true;
-            void Highlight(bool enabled)
-            {
-                pane.BorderBrush = enabled ? accent : edge;
-                pane.Background = enabled ? soft : surface;
-                title.Text = enabled ? "Drop to copy here" : android ? "Galaxy" : "This PC";
-            }
-            bool Accept(DragEventArgs e) => generation == view && e.AllowedEffects.HasFlag(DragDropEffects.Copy) &&
-                (dragging != null ? dragging != list : android && e.Data.GetDataPresent(DataFormats.FileDrop));
-            void Hover(object sender, DragEventArgs e)
-            {
-                bool accept = Accept(e);
-                e.Effects = accept ? DragDropEffects.Copy : DragDropEffects.None;
-                e.Handled = true;
-                Highlight(accept);
-            }
-            pane.PreviewDragEnter += Hover;
-            pane.PreviewDragOver += Hover;
-            pane.PreviewDragLeave += (_,_) => Highlight(false);
-            pane.PreviewDrop += (_,e) =>
-            {
-                Highlight(false);
-                e.Handled = true;
-                e.Effects = DragDropEffects.None;
-                if (!Accept(e)) return;
-                e.Effects = DragDropEffects.Copy;
-                if (dragging != null) _ = Guard(() => MoveAcross(android));
-                else _ = Guard(async () =>
-                {
-                    if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths)
-                        throw new IOException("Explorer did not provide local files. Choose downloaded files or folders.");
-                    Notify($"Copying {paths.Length} item(s) to {remote}…");
-                    await QueuePaths(paths, remote);
-                });
-            };
-            return pane;
         }
         foreach (var el in new FrameworkElement[] { progressBar, transferStatus, recentList })
             if (el.Parent is Panel p) p.Children.Remove(el);

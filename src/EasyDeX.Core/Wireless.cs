@@ -48,15 +48,8 @@ public record LinkStats(double Median, double P90, int Count)
     public static readonly Profile Clear = new("Wi-Fi · Clear", 1920, 60, 8);
     public static readonly Profile Responsive = new("Wi-Fi · Responsive", 1600, 60, 6);
     public static readonly Profile Constrained = new("Wi-Fi · Congested", 1280, 60, 4);
-    public int TransferLimit => Count >= 6 && Median >= 45 && P90 >= 80 ? 2 * 1024 * 1024 :
-        Count >= 6 && Median >= 25 && P90 >= 50 ? 6 * 1024 * 1024 : 0;
-
-    public int LimitFor(Settings settings, Mode? session, bool wireless) => settings.TransferMode switch
-    {
-        "Custom" => Math.Clamp(settings.CustomKiB, 64, 524288) * 1024,
-        "Adaptive" when wireless && session is Mode.Mirror or Mode.Desktop or Mode.Display or Mode.Record or Mode.App => TransferLimit,
-        _ => 0
-    };
+    public int TransferLimit => Recommended == Clear ? 1024 * 1024 :
+        Recommended == Responsive ? 512 * 1024 : 256 * 1024;
     public override string ToString() => Count == 0 ? "No samples" : $"{Median:0.#} ms median  ·  {P90:0.#} ms p90";
 }
 
@@ -69,7 +62,7 @@ internal class Pacer(Func<int>? limit)
     {
         var rate = limit?.Invoke() ?? 0;
         if (rate <= 0) { debtMs = 0; elapsed.Restart(); return; }
-        debtMs = Math.Max(0, debtMs + 1000d * bytes / rate - elapsed.Elapsed.TotalMilliseconds);
+        debtMs = Math.Max(0, debtMs - elapsed.Elapsed.TotalMilliseconds) + 1000d * bytes / rate;
         elapsed.Restart();
         if (debtMs >= 3) await Task.Delay((int)debtMs, token);
     }

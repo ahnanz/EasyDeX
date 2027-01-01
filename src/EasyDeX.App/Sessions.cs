@@ -6,23 +6,6 @@ namespace EasyDeX;
 public partial class MainWindow
 {
     Process? stream;
-    CancellationTokenSource? panel;
-    Task panelTask = Task.CompletedTask;
-
-    async Task MonitorPanel(Task previous, string serial, CancellationTokenSource scope)
-    {
-        using (scope)
-        {
-            try
-            {
-                await previous;
-                if (!scope.IsCancellationRequested)
-                    await PanelControl.Monitor(adb, serial, Notify, scope.Token);
-            }
-            catch (Exception ex) { if (!scope.IsCancellationRequested) Notify(ex.Message); }
-            finally { if (panel == scope) panel = null; }
-        }
-    }
     Session? running;
     (Session Session, string? Id)? pending;
     string fps = "";
@@ -43,7 +26,6 @@ public partial class MainWindow
 
     void Stop()
     {
-        panel?.Cancel();
         pending = null;
         var p = stream;
         stream = null;
@@ -76,11 +58,6 @@ public partial class MainWindow
         var p = Process.Start(info) ?? throw new IOException("scrcpy did not start.");
         stream = p;
         running = session;
-        if (prefs.SideButton && session.Mode is Mode.Desktop or Mode.Mirror)
-        {
-            panel = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            panelTask = MonitorPanel(panelTask, session.Serial, panel);
-        }
         fps = "";
         SessionBar();
         var quality = wireless ?? prefs.Quality;
@@ -108,7 +85,6 @@ public partial class MainWindow
             }
             await Task.WhenAll(Pump(p.StandardOutput), Pump(p.StandardError), p.WaitForExitAsync());
             if (stream != p) return;
-            panel?.Cancel();
             stream = null;
             running = null;
             if (p.ExitCode == 2 && prefs.Reconnect && session.Recording == null)

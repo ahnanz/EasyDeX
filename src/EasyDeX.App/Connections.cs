@@ -21,7 +21,7 @@ public partial class MainWindow
 
     void UpdateLink()
     {
-        transferLimit = link.LimitFor(prefs, running?.Mode, phone?.Wireless == true);
+        transferLimit = running != null && phone?.Wireless == true && prefs.PrioritizeStream ? link.TransferLimit : 0;
         latency.Text = link.Count == 0 ? "—" : $"{link.Median:0.#} ms";
         linkStatus.Text = $"{link}   ·   Next Wi-Fi stream: " +
             (prefs.Adaptive ? $"{link.Recommended.Size}px / 60 FPS / {link.Recommended.Mbps} Mbps" : prefs.Quality.Name) +
@@ -138,7 +138,6 @@ public partial class MainWindow
 
     void Setup()
     {
-        if (adb.Ready) Add(QrCard());
         if (!adb.Ready)
         {
             Add(Hero(), Card(Text("1    Install connection tools", 17, ink, true),
@@ -199,7 +198,7 @@ public partial class MainWindow
         battery.Text = space.Text = latency.Text = system.Text = "—";
         Notify(phone != null ? "Connected to " + phone.Model : d?.State == "unauthorized" ?
             "Unlock the phone and approve USB debugging." : "Waiting for an authorized device…");
-        if (page != "Connect" || qrSession == null) Navigate(page);
+        Navigate(page);
         _ = Guard(() => Probe(5));
     }
 

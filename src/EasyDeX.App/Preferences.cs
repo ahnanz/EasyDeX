@@ -14,7 +14,6 @@ public partial class MainWindow
         var size = new TextBox { Text = prefs.Quality.Size.ToString(), Width = 90 };
         var fpsLimit = new TextBox { Text = prefs.Quality.Fps.ToString(), Width = 70 };
         var rate = new TextBox { Text = prefs.Quality.Mbps.ToString(), Width = 70 };
-        var cap = new TextBox { Text = prefs.CustomKiB.ToString(), Width = 110 };
         FrameworkElement ChoiceField(string label, string[] options, string value, Action<string> change) =>
             Stack(Text(label, 12, muted), Choice(options, value, v => _ = Guard(() =>
             {
@@ -52,23 +51,8 @@ public partial class MainWindow
                 Toggle("Forward Android audio", prefs.Audio, v => prefs.Audio = v),
                 Toggle("Start in fullscreen", prefs.Fullscreen, v => prefs.Fullscreen = v),
                 Toggle("Optimize Wi-Fi for low delay (overrides profile & codec)", prefs.Adaptive, v => prefs.Adaptive = v),
-                Text("Uses H.264 at up to 60 FPS. Selects 720p, 900p or 1080p from recent ADB round trips when launching a stream. Turn off to use manual settings.", 13, muted)),
-            Card(Text("Phone display  ·  Mirror & Android desktop", 17, ink, true),
-                Toggle("Keep Android awake while streaming", prefs.KeepDesktopActive, v => prefs.KeepDesktopActive = v),
-                Toggle("Side button controls phone screen only (experimental)", prefs.SideButton, v => prefs.SideButton = v),
-                Text("On the next session, a side-button sleep request wakes Android again and darkens the phone panel. Press again to show it. Includes keep-awake. For phones with lock type None; a lock screen may still require you to unlock.", 13, muted)),
-            Card(Text("EasyTransfer", 17, ink, true),
-                ChoiceField("Transfer speed", ["Maximum speed", "Adaptive","Custom"], prefs.TransferMode,
-                    v => { prefs.TransferMode = v; UpdateLink(); }),
-                Text("Maximum speed removes limits. Adaptive slows copies only when Wi-Fi latency stays high during video streaming. Custom applies to USB and Wi-Fi.", 13, muted),
-                Row(cap, Btn("Apply custom KiB/s", () =>
-                {
-                    if (!int.TryParse(cap.Text, out var value) || value is < 64 or > 524288)
-                        throw new ArgumentException("Enter a limit from 64 to 524288 KiB/s.");
-                    prefs.CustomKiB = value;
-                    prefs.TransferMode = "Custom";
-                    UpdateLink(); Save(); Navigate(page);
-                }))),
+                Text("Uses H.264 at up to 60 FPS. Selects 720p, 900p or 1080p from recent ADB round trips when launching a stream. Turn off to use manual settings.", 13, muted),
+                Toggle("Slow file transfers during Wi-Fi streaming", prefs.PrioritizeStream, v => { prefs.PrioritizeStream = v; UpdateLink(); })),
             Card(Text("Storage", 17, ink, true),
                 Folder("Choose downloads folder", prefs.Downloads, x => { prefs.Downloads = x; local = x; }),
                 Folder("Choose captures folder", prefs.Captures, x => prefs.Captures = x)),

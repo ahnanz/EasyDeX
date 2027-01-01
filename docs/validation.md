@@ -1,12 +1,5 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
-## 0.2.0-alpha priority checks
-
-- [ ] Upgrade with an existing 0.1 profile; check Maximum speed, transfer a 500 MB file in each direction during desktop use, compare to the reported 16 MB/s baseline and confirm input stays responsive.
-- [ ] Drag from Explorer into the Galaxy pane header, empty area and file list. Drag individual files, multiselect and folders back to Explorer. Check copy-only behavior, names, sizes and hashes.
-- [ ] In Connect, cancel a QR session, regenerate, scan and verify the right phone connects. Try a network blocking mDNS and fall back to manual pairing.
-- [ ] With lock type None, enable side-button mode. In both Desktop and Mirror press the handset side key, check that PC input and video recover and the handset goes dark. Press again, then repeat and close the stream with the handset dark. Check panel restoration and disconnect behavior. Record any blank interval and test Swipe separately.
-
 Run on a test folder with expendable data. Record Windows build, firmware, GPU and wireless adapter, scrcpy version and connection type. These checks require a physical phone.
 
 - [ ] Start with a fresh user profile. Confirm the installer, ZIP and verified tool setup. Check high DPI, keyboard navigation, dark/light themes and minimize/restore.
