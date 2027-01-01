@@ -3,6 +3,30 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  StartupUri="MainWindow.xaml" ThemeMode="System">
   <Application.Resources>
+   <DataTemplate x:Key="TransferRow">
+    <Grid Margin="2,5" ToolTip="{Binding Name}">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="29"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+     </Grid.ColumnDefinitions>
+     <TextBlock FontFamily="Segoe Fluent Icons" FontSize="17" VerticalAlignment="Center">
+      <TextBlock.Style>
+       <Style TargetType="TextBlock">
+        <Setter Property="Text" Value="&#xE8A5;"/>
+        <Setter Property="Foreground" Value="#6595DC"/>
+        <Style.Triggers>
+         <DataTrigger Binding="{Binding Kind}" Value="Folder"><Setter Property="Text" Value="&#xE8B7;"/><Setter Property="Foreground" Value="#DB9C29"/></DataTrigger>
+         <DataTrigger Binding="{Binding Kind}" Value="Image"><Setter Property="Text" Value="&#xE91B;"/><Setter Property="Foreground" Value="#159C88"/></DataTrigger>
+         <DataTrigger Binding="{Binding Kind}" Value="Video"><Setter Property="Text" Value="&#xE714;"/><Setter Property="Foreground" Value="#A47BE7"/></DataTrigger>
+         <DataTrigger Binding="{Binding Kind}" Value="Audio"><Setter Property="Text" Value="&#xE8D6;"/></DataTrigger>
+         <DataTrigger Binding="{Binding Kind}" Value="Archive"><Setter Property="Text" Value="&#xF012;"/></DataTrigger>
+        </Style.Triggers>
+       </Style>
+      </TextBlock.Style>
+     </TextBlock>
+     <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Grid.Column="2" Text="{Binding SizeLabel}" Margin="8,0,0,0" Opacity=".72" FontSize="12" VerticalAlignment="Center"/>
+    </Grid>
+   </DataTemplate>
    <ControlTemplate x:Key="TerminalSurface" TargetType="TextBox">
     <Border Background="#101826" CornerRadius="10" Padding="12" BorderThickness="1" BorderBrush="#354865">
      <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Focusable="False"

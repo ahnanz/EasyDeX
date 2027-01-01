@@ -239,6 +239,8 @@ public partial class MainWindow : Window
     int view;
     void Navigate(string name)
     {
+        updateQueue = null;
+        reloadFiles = null;
         qrSession?.Cancel();
         shellSession?.Cancel();
         page = Heading.Text = name;

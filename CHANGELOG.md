@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-alpha
+
+- Redesign EasyTransfer with independent PC and phone history, shortcuts to common folders, search, sorting and file-type icons.
+- Show selection size, destination and directional copy actions. Group editing tools by selection and show queue controls only when relevant.
+- Add an optional desktop shortcut to Windows Setup.
+
 ## 0.2.4-alpha
 
 - Replace the three-button fallback with a full-width desktop taskbar with navigation, app search, launches, connection, battery and clock.

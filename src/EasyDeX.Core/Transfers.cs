@@ -23,6 +23,15 @@ public sealed class TransferMeter
 
 public record Entry(string Name, bool Folder, long Bytes)
 {
+    public string SizeLabel => Folder ? "" : Size(Bytes);
+    public string Kind => Folder ? "Folder" : Path.GetExtension(Name).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp" or ".gif" or ".heic" => "Image",
+        ".mp4" or ".mkv" or ".mov" or ".wmv" => "Video",
+        ".mp3" or ".wav" or ".flac" or ".m4a" => "Audio",
+        ".zip" or ".rar" or ".7z" => "Archive",
+        _ => "File"
+    };
     public override string ToString() => Folder ? $"▸   {Name}" : $"     {Name}    ·    {Size(Bytes)}";
     public static string Size(long n) => n switch {
         >= 1073741824 => $"{n / 1073741824d:0.0} GB",

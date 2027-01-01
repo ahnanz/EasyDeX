@@ -1,5 +1,12 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.3.0-alpha priority checks
+
+- [ ] Install over 0.2.4, check the optional desktop shortcut, launch from Start and verify saved settings.
+- [ ] Browse both panes independently. Navigate Back, Forward and Up; filter and sort; open an invalid path and verify the previous folder remains usable.
+- [ ] Copy in both directions, drag between panes and Explorer, then reopen EasyTransfer during a copy. Check progress, pause, resume, cancel, retry, history and destination contents.
+- [ ] Test multi-select, folder creation, rename, preview, cut and paste, saved phone locations, light/dark mode and 125% Windows scaling.
+
 ## 0.2.4-alpha priority checks
 
 - [ ] Verify QR and manual pairing display a dismissible success toast inside Home, with no modal dialog. Hover over the two Settings info icons in both themes.
