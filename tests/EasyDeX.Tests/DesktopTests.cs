@@ -4,6 +4,29 @@ using Xunit;
 public class DesktopTests
 {
     [Theory]
+    [InlineData("  KeyguardServiceDelegate\n    showing=true\n    secure=false", true)]
+    [InlineData("KeyguardServiceDelegate:\r\n  showing=false", false)]
+    [InlineData("  mKeyguardShowing=true", true)]
+    [InlineData("OtherWindow\n  showing=true", null)]
+    [InlineData("Permission denied", null)]
+    public void NavigationDetectsKeyguardRatherThanUnrelatedWindows(string policy, bool? expected)
+        => Assert.Equal(expected, DesktopNavigation.Locked(policy));
+
+    [Fact]
+    public void ResetRestoresManualStreamingAndKeepsSavedPhoneData()
+    {
+        var saved = new Settings { Adaptive = true, Decoder = "disabled", DesktopWidth = 2560,
+            LastEndpoint = "192.168.1.2:34567", Favorites = ["example.app"], Folders = ["/sdcard/Music"] };
+        var reset = saved.Defaults();
+        Assert.False(reset.Adaptive);
+        Assert.Equal("auto", reset.Decoder);
+        Assert.Equal(1600, reset.DesktopWidth);
+        Assert.Equal(saved.LastEndpoint, reset.LastEndpoint);
+        Assert.Equal(saved.Favorites, reset.Favorites);
+        Assert.Equal(saved.Folders, reset.Folders);
+    }
+
+    [Theory]
     [InlineData(Mode.Desktop)]
     [InlineData(Mode.App)]
     public void DesktopTargetsKeyboardAndMouseToTheVirtualDisplay(Mode mode)

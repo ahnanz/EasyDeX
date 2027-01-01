@@ -2,7 +2,7 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.2.2-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.2.3-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
 
 | Release stage | Versions | Example tag |
 | --- | --- | --- |
@@ -16,7 +16,9 @@ Windows 11 x64 companion for Galaxy phones. **0.2.2-alpha** targets the S23 Ultr
 2. Open **Connect → Set up EasyDeX**. The first run requires internet access to fetch the official scrcpy 5.2 Windows archive with ADB. The app checks SHA-256 before extracting it.
 3. On the phone, tap **Settings → About phone → Software information → Build number** seven times.
 4. For USB, enable **Developer options → USB debugging**, use a data cable and approve the computer. For Wi-Fi, join the same network. Click **Connect → Show QR code** on the PC. On the phone, use **Developer options → Wireless debugging → Pair device with QR code**. The QR session expires after two minutes. If mDNS discovery fails, choose **Pair device with pairing code**, then use the separate connection address from the main Wireless debugging screen.
-5. Select the authorized connection in the top right. Try **Displays → Start desktop** or **Home → Start mirroring**. By default the Windows pointer can leave the stream. Use **F11** for fullscreen or **left Alt + Q** to end a session.
+5. Pairing confirmation takes you to Home. Select the authorized connection in the top right and choose **Start Android Desktop** or **Start mirroring**. By default the Windows pointer can leave the stream. Use **F11** for fullscreen or **left Alt + Q** to end a session.
+
+**Android shell** opens a persistent, line-based ADB shell on the selected device. Enter sends a command. Leaving the page or switching devices closes the session. It does not provide a full terminal emulator.
 
 ## Displays
 
@@ -30,6 +32,8 @@ Windows 11 x64 companion for Galaxy phones. **0.2.2-alpha** targets the S23 Ultr
 Video opens in a separate scrcpy or Wireless Display window. Native DeX requires compatible Wi-Fi Direct hardware, drivers and phone firmware. USB provides ADB transport; a USB cable alone does not start Samsung DeX. Input routing on secondary displays depends on One UI. When changing the connection, a stream may restart. Recordings and secondary display IDs require manual restart.
 
 ### Desktop independence and phone power
+
+When Android reports that the phone lock screen is showing, EasyDeX adds Back, Home and Recents to the bottom of the Desktop window. This fallback targets the virtual display; it cannot restore Samsung’s native taskbar or override lock-screen restrictions. Select **Settings → Desktop & input → EasyDeX desktop navigation bar → Always** if One UI does not report lock state.
 
 Desktop and App sessions default to a **1600 × 900 workspace at 160 dpi**. Wi-Fi quality limits the encoded video rather than changing Android's layout. The initial Windows client scales down to fit the monitor work area. Choose 1920 × 1080 or 2560 × 1440 under **Settings → Desktop & input** and restart the stream if you want more workspace.
 
@@ -60,7 +64,9 @@ Settings include themes, profiles, codec, decoder, modifier key, capture/downloa
 
 Use **Displays → Sample link** before launching a Wi-Fi stream. For best results, use a nearby 5 or 6 GHz access point and, if available, connect the PC to that access point by Ethernet. Windows Wireless Display still needs a compatible Wi-Fi adapter for native DeX.
 
-EasyDeX uses a persistent ADB shell channel. Two-second sampling pauses during streaming when neither the visible dashboard, performance overlay nor Adaptive transfers need it. Median and 90th-percentile round trips are estimates of connection responsiveness, **not** input-to-screen latency or measured bandwidth. The default policy chooses a starting profile based on the most recent 12 samples:
+**Optimize Wi-Fi for low delay** is off by default. Upgrades retain saved choices. **Settings → Reset settings to defaults** restores manual streaming and keeps favorites, saved folders and pairing.
+
+EasyDeX uses a persistent ADB shell channel. Two-second sampling pauses during streaming when neither the visible dashboard, performance overlay nor Adaptive transfers need it. Median and 90th-percentile round trips are estimates of connection responsiveness, **not** input-to-screen latency or measured bandwidth. When enabled, optimization chooses a starting profile based on the most recent 12 samples:
 
 | ADB round trips | Landscape video limit | H.264 target |
 | --- | --- | --- |

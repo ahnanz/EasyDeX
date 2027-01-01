@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3-alpha
+
+- Start Android Desktop or Mirror from Home. Confirm QR and code pairing on Home.
+- Add a lock-aware desktop navigation fallback and a persistent Android shell.
+- Make Wi-Fi optimization opt-in for new and reset settings. Add reset, decoder descriptions and shortcut help.
+
 ## 0.2.2-alpha
 
 - Keep the Android workspace independent of streaming quality. Default to 1600 × 900 at 160 dpi and fit the client to the monitor work area.

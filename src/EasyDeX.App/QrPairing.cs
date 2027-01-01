@@ -7,6 +7,16 @@ public partial class MainWindow
 {
     CancellationTokenSource? qrSession;
 
+    void PairingComplete(bool connected)
+    {
+        if (Token.IsCancellationRequested) return;
+        Navigate("Home");
+        _ = Guard(Refresh);
+        MessageBox.Show(this, connected ? "Your phone paired and connected successfully." :
+            "Your phone paired successfully. If it doesn’t appear in the device list, use Connect with the address and port on the Wireless debugging screen.",
+            "Pairing successful", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     Border QrCard()
     {
         var image = new Image { Width = 212, Height = 212, Visibility = Visibility.Collapsed,
@@ -21,6 +31,7 @@ public partial class MainWindow
             scope.CancelAfter(TimeSpan.FromMinutes(2));
             qrSession = scope;
             var ct = scope.Token;
+            bool paired = false;
             try
             {
                 var request = new Pairing();
@@ -38,6 +49,7 @@ public partial class MainWindow
                 var result = await adb.Run(["pair", endpoint], ct, 45, request.Password);
                 if (!result.Contains("Successfully paired"))
                     throw new IOException("Pairing was not confirmed.");
+                paired = true;
                 status.Text = "Paired. Looking for the connection port…";
                 for (int i = 0; i < 8; i++)
                 {
@@ -49,15 +61,13 @@ public partial class MainWindow
                         {
                             prefs.LastEndpoint = address;
                             Save();
-                            Notify("Wireless pairing complete.");
-                            status.Text = "Connected. Select your phone in the device list.";
-                            await Refresh();
+                            PairingComplete(true);
                             return;
                         }
                     }
                     await Task.Delay(1000, ct);
                 }
-                status.Text = "Paired. Check the device selector or enter the connection address below.";
+                PairingComplete(false);
             }
             catch (OperationCanceledException)
             {
@@ -65,7 +75,8 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is IOException or TimeoutException)
             {
-                status.Text = "QR pairing unavailable. Check that the network allows mDNS, or use the six-digit code below.";
+                if (paired && !ct.IsCancellationRequested) PairingComplete(false);
+                else status.Text = "QR pairing unavailable. Check that the network allows mDNS, or use the six-digit code below.";
             }
             finally
             {

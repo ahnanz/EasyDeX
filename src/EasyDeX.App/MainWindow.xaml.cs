@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer samplingTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     readonly Forms.NotifyIcon tray = new() { Text = "EasyDeX by NanzLab" };
     readonly Queue<string> log = new();
-    readonly Settings prefs;
+    Settings prefs;
     string page = "Home";
     bool compact, manualCompact, changing;
     Device? phone;
@@ -232,19 +232,21 @@ public partial class MainWindow : Window
         }
         Link("\uE80F", "Home"); Link("\uE88A", "Connect"); Link("\uE7F4", "Displays");
         Link("\uE8B7", "EasyTransfer"); Link("\uE71D", "Apps"); Link("\uE77F", "Clipboard");
-        Link("\uE722", "Captures"); Link("\uE9D9", "Diagnostics", true); Link("\uE713", "Settings", true);
+        Link("\uE722", "Captures"); Link("\uE756", "Android shell");
+        Link("\uE9D9", "Diagnostics", true); Link("\uE713", "Settings", true);
         Link("\uE700", "Toggle sidebar", true, () => { manualCompact = !manualCompact; Sidebar(); });
     }
     int view;
     void Navigate(string name)
     {
         qrSession?.Cancel();
+        shellSession?.Cancel();
         page = Heading.Text = name;
         view++;
         Sidebar();
         Body.Children.Clear();
         Scroll.ScrollToTop();
-        if (phone == null && name is "Displays" or "EasyTransfer" or "Apps" or "Captures")
+        if (phone == null && name is "Displays" or "EasyTransfer" or "Apps" or "Captures" or "Android shell")
             Add(Hero(), Text("Connect an authorized device to use " + name + ".", 15, muted));
         else switch (page)
         {
@@ -255,6 +257,7 @@ public partial class MainWindow : Window
             case "Apps": Apps(); break;
             case "Clipboard": Clipboards(); break;
             case "Captures": Captures(); break;
+            case "Android shell": AndroidShell(); break;
             case "Diagnostics": Diagnostics(); break;
             case "Settings": Preferences(); break;
         }

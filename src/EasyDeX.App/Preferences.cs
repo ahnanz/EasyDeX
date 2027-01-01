@@ -33,8 +33,23 @@ public partial class MainWindow
             ChoiceField("Theme", ["System","Dark","Light"],prefs.Theme,v => { prefs.Theme = v; Theme(); Navigate(page); }),
             Toggle("Minimize to the notification area", prefs.Tray, v => prefs.Tray = v),
             Toggle("Reconnect after interruptions", prefs.Reconnect, v => prefs.Reconnect = v),
-            Toggle("Prefer USB and switch transports for the same phone", prefs.Switch, v => prefs.Switch = v)),
+            Toggle("Prefer USB and switch transports for the same phone", prefs.Switch, v => prefs.Switch = v),
+            Btn("Reset settings to defaults", () =>
+            {
+                if (MessageBox.Show(this, "Restore default preferences, including download and capture locations? Files, favorites, saved folders and pairing are kept. Restart the stream to apply session changes.",
+                    "Reset settings", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                prefs = prefs.Defaults();
+                Save();
+                clips.Clear();
+                local = null;
+                Theme();
+                UpdateLink();
+                Navigate("Settings");
+                Notify("Default settings restored.");
+            })),
             Card(Text("Desktop & input", 17, ink, true),
+                ChoiceField("EasyDeX desktop navigation bar", ["When locked", "Always", "Off"], prefs.NavigationBar, v => prefs.NavigationBar = v),
+                Text("Adds Back, Home and Recents when the phone lock screen hides Samsung’s taskbar. Choose Always if lock detection is unavailable.", 13, muted),
                 ChoiceField("Android workspace · 160 dpi", ["1600 × 900", "1920 × 1080", "2560 × 1440"],
                     $"{prefs.DesktopWidth} × {prefs.DesktopWidth * 9 / 16}", v => prefs.DesktopWidth = int.Parse(v.Split(' ')[0])),
                 Text("Desktop and app windows keep this layout even when Wi-Fi lowers the video resolution. Restart the stream after changing it.", 13, muted),
@@ -53,6 +68,9 @@ public partial class MainWindow
                     ChoiceField("Video codec", ["h264","h265","av1"], prefs.Codec, v => prefs.Codec = v),
                     ChoiceField("Decoder", ["auto","d3d11va","disabled"], prefs.Decoder, v => prefs.Decoder = v),
                     ChoiceField("Shortcut key", ["lalt","ralt","lctrl","rctrl","lsuper","rsuper"], prefs.Modifier, v => prefs.Modifier = v)),
+                Text("Decoder · auto tries GPU decoding first, then falls back to the CPU. d3d11va requests Windows Direct3D 11 GPU decoding. disabled uses the CPU only; try it for graphics glitches.", 13, muted),
+                Text("Shortcut key · l / r means left / right. alt = Alt, ctrl = Ctrl, super = Windows. Tap the selected key to release a captured mouse. Hold it with H for Home, B for Back, S for Recents or Q to quit the stream. Choose Alt to keep Ctrl shortcuts available.", 13, muted),
+                Text("Fixed shortcuts · F11 toggles fullscreen. Left Alt+C turns the phone panel off; add Shift to restore it. In EasyDeX, Ctrl+Shift+X stops streaming and F5 refreshes the page.", 13, muted),
                 Row(Stack(Text("Width",12,muted),size), Stack(Text("FPS",12,muted),fpsLimit), Stack(Text("Mbps",12,muted),rate)),
                 Btn("Apply custom profile", () =>
                 {

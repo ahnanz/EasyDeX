@@ -24,6 +24,10 @@ public partial class MainWindow
         readonly Window dock;
         readonly CancellationTokenSource scope = new();
         Window? drawer, dropSurface;
+        Window? navigation;
+        bool? locked;
+        bool checkingLock;
+        long nextCheck;
         DateTime lastDrag;
         nint video;
         bool registered, disposed, exporting;
@@ -129,11 +133,14 @@ public partial class MainWindow
             if (IsIconic(video) || !GetClientRect(video, out var client) || !ClientToScreen(video, ref origin))
             {
                 if (dock.IsVisible) dock.Hide();
+                if (navigation?.IsVisible == true) navigation.Hide();
                 return;
             }
             var now = Environment.TickCount64;
             var scale = Math.Max(96u, GetDpiForWindow(video)) / 96d;
             var center = origin.X + client.Right / 2;
+            if (session.Mode == Mode.Desktop && main.desktopId is > 0)
+                UpdateNavigation(center, origin.Y + client.Bottom, now);
             var nearEdge = GetCursorPos(out var cursor) && Math.Abs(cursor.X - center) < 130 * scale &&
                 cursor.Y >= origin.Y && cursor.Y < origin.Y + 26 * scale && GetForegroundWindow() == video;
             var hovering = dock.IsVisible && dock.IsMouseOver;
@@ -165,6 +172,70 @@ public partial class MainWindow
                 if (bounds.Left != x || bounds.Top != y)
                     SetWindowPos(handle, 0, x, y, 0, 0, 0x15); // NOSIZE | NOZORDER | NOACTIVATE
             }
+        }
+
+        async Task CheckLock()
+        {
+            checkingLock = true;
+            try
+            {
+                var policy = await main.adb.Shell(session.Serial, "dumpsys window policy", scope.Token, 4);
+                locked = DesktopNavigation.Locked(policy);
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException)
+            {
+                locked = null;
+            }
+            finally
+            {
+                nextCheck = Environment.TickCount64 + (locked == null ? 10000 : 2500);
+                checkingLock = false;
+            }
+        }
+
+        void UpdateNavigation(int center, int bottom, long now)
+        {
+            var mode = main.prefs.NavigationBar;
+            if (mode == "When locked" && !checkingLock && now >= nextCheck) _ = main.Guard(CheckLock);
+            if (!(mode == "Always" || mode == "When locked" && locked == true))
+            {
+                if (navigation?.IsVisible == true) navigation.Hide();
+                return;
+            }
+            if (navigation == null)
+            {
+                Button Key(string label, string code) => main.RunBtn(label, async () =>
+                {
+                    if (disposed || main.stream != process || main.desktopId is not int id || id <= 0) return;
+                    await main.adb.Shell(session.Serial, $"input -d {id} keyevent KEYCODE_{code}", scope.Token, 5);
+                });
+                navigation = new Window
+                {
+                    Title = "EasyDeX desktop navigation", WindowStyle = WindowStyle.None,
+                    ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false,
+                    SizeToContent = SizeToContent.WidthAndHeight, Background = main.surface,
+                    Content = new Border { Padding = new Thickness(8,6,0,0),
+                        Child = Row(Key("Back", "BACK"), Key("Home", "HOME"), Key("Recents", "APP_SWITCH")) }
+                };
+                new WindowInteropHelper(navigation).Owner = video;
+                navigation.SourceInitialized += (_, _) =>
+                    ((HwndSource)PresentationSource.FromVisual(navigation)).AddHook(KeepVideoFocus);
+            }
+            if (!navigation.IsVisible) navigation.Show();
+            var handle = new WindowInteropHelper(navigation).Handle;
+            if (!GetWindowRect(handle, out var bounds)) return;
+            int x = center - (bounds.Right - bounds.Left) / 2;
+            int y = bottom - (bounds.Bottom - bounds.Top) - 6;
+            if (bounds.Left != x || bounds.Top != y)
+                SetWindowPos(handle, 0, x, y, 0, 0, 0x15);
+        }
+
+        static nint KeepVideoFocus(nint window, int msg, nint wparam, nint lparam, ref bool handled)
+        {
+            // WM_MOUSEACTIVATE: accept the click without taking typing focus from SDL.
+            if (msg != 0x21) return 0;
+            handled = true;
+            return 3; // MA_NOACTIVATE
         }
 
         // Only cover SDL during Explorer drags. Normal mouse movement and Android
@@ -325,6 +396,7 @@ public partial class MainWindow
             SetKeys(false);
             if (!host.IsDisposed) host.RemoveHook(Hotkey);
             drawer?.Close();
+            navigation?.Close();
             dropSurface?.Close();
             dock.Close();
         }

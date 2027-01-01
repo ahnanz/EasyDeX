@@ -88,16 +88,17 @@ public partial class MainWindow
     Border Hero()
     {
         bool connected = phone != null;
-        var action = connected ? Btn("Start mirroring   →", () => Start(new(Serial, Mode.Mirror)))
+        var action = connected ? Btn("Start Android Desktop   →", () => Start(new(Serial, Mode.Desktop)))
             : adb.Ready ? Btn("Connect a device   →", () => Navigate("Connect"))
             : RunBtn("Set up EasyDeX   →", Install);
         action.Background = Brushes.White;
         action.Foreground = Paint("#1743B1");
+        var mirror = Btn("Start mirroring", () => Start(new(Serial, Mode.Mirror)), true);
         var info = Stack(Text(connected ? "●   CONNECTED    /    " + (phone!.Wireless ? "WI-FI" : "USB") : "EASYDEX    /    NANZLAB",
                 12, Paint("#BCEEFF"), true),
             Text(phone?.Model ?? "Your Galaxy on Windows", 25, Brushes.White, true),
             Text(connected ? "Mirror, control and move files from here." : "Connect over USB or Wi-Fi to get started.", 14, Paint("#E6EFFF")),
-            action);
+            connected ? Row(action, mirror) : action);
         info.VerticalAlignment = VerticalAlignment.Center;
         return new Border {
             CornerRadius = new CornerRadius(19), Padding = new Thickness(26,18,4,18),
@@ -160,8 +161,8 @@ public partial class MainWindow
                 var pin = code.Password;
                 code.Clear();
                 var result = await adb.Run(["pair", Bridge.Endpoint(pairing.Text)], Token, 45, pin);
-                Notify(result.Contains("Successfully paired") ? "Paired. Check the device selector or connect below." : "Pairing failed. Check the pairing port and code.");
-                await Refresh();
+                if (result.Contains("Successfully paired")) PairingComplete(false);
+                else Notify("Pairing failed. Check the pairing port and code.");
             }, true)),
             Card(Text("Wi-Fi   /   Connect", 17, ink, true),
                 Text("If the phone didn't appear automatically, use IP address & port from the main Wireless debugging screen. This port is different from the pairing port.", 14, muted),

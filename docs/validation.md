@@ -1,5 +1,12 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.2.3-alpha priority checks
+
+- [ ] Pair via QR and code. Verify Home and success popup only after pairing succeeds. Launch both Desktop and Mirror from Home.
+- [ ] Lock and unlock the phone during Desktop. Check Back, Home and Recents appear within a few seconds, target Desktop only and disappear on unlock. Check Always and Off, and confirm Mirror has no fallback.
+- [ ] Reset preferences and reopen EasyDeX. Verify Wi-Fi optimization is off and favorites, saved folders and pairing remain.
+- [ ] In Android shell, send `cd /sdcard` then `pwd`. Test Stop, Restart, device switching and disconnect during output.
+
 ## 0.2.2-alpha priority checks
 
 - [ ] On the 1920 × 1200 monitor, launch Desktop with 720p and 900p video limits. In both cases check that the entire first row, search field and Android taskbar are visible. Repeat on Wi-Fi Auto and after resizing or maximizing the window.

@@ -30,7 +30,8 @@ public class Settings
     public bool Fullscreen { get; set; }
     public bool Reconnect { get; set; } = true;
     public bool Switch { get; set; }
-    public bool Adaptive { get; set; } = true;
+    public bool Adaptive { get; set; }
+    public string NavigationBar { get; set; } = "When locked";
     public string TransferMode { get; set; } = "Maximum speed";
     public int CustomKiB { get; set; } = 8192;
     public bool KeepDesktopActive { get; set; }
@@ -41,6 +42,8 @@ public class Settings
     public List<string> Favorites { get; set; } = [];
     public List<string> Folders { get; set; } = ["/sdcard/Download", "/sdcard/DCIM"];
     public string? LastEndpoint { get; set; }
+
+    public Settings Defaults() => new() { Favorites = Favorites, Folders = Folders, LastEndpoint = LastEndpoint };
 }
 
 public record Session(string Serial, Mode Mode, int Display = 0, string? Package = null, string? Recording = null)
