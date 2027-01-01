@@ -1,10 +1,14 @@
 using System.Text;
+using System.Reflection;
 using Microsoft.Win32;
 
 namespace EasyDeX;
 
 public partial class MainWindow
 {
+    static readonly string ReleaseVersion = typeof(App).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
     void Preferences()
     {
         var size = new TextBox { Text = prefs.Quality.Size.ToString(), Width = 90 };
@@ -52,7 +56,7 @@ public partial class MainWindow
             Card(Text("Storage", 17, ink, true),
                 Folder("Choose downloads folder", prefs.Downloads, x => { prefs.Downloads = x; local = x; }),
                 Folder("Choose captures folder", prefs.Captures, x => prefs.Captures = x)),
-            Card(Text("EasyDeX  0.1.0   /   NanzLab", 17, ink, true),
+            Card(Text($"EasyDeX  {ReleaseVersion}   /   NanzLab", 17, ink, true),
                 Text("Independent Windows client built around Genymobile scrcpy 5.2. No telemetry.", 14, muted),
                 Btn("Third-party project", () => Open("https://github.com/Genymobile/scrcpy"))));
     }
@@ -61,7 +65,7 @@ public partial class MainWindow
     {
         var report = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Height = 310 };
-        string Summary() => $"EasyDeX 0.1.0  ·  {Environment.OSVersion}\nTools installed: {adb.Ready}\n" +
+        string Summary() => $"EasyDeX {ReleaseVersion}  ·  {Environment.OSVersion}\nTools installed: {adb.Ready}\n" +
             $"{system.Text}\nBattery: {battery.Text}   Free: {space.Text}   ADB: {link}\n" +
             $"Session: {running?.Mode.ToString() ?? "Idle"}  {fps}   Profile: {prefs.Quality.Name}\n";
         report.Text = Summary() + "\n" + string.Join("\n", log);

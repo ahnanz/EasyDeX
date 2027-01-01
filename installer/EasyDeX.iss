@@ -1,7 +1,7 @@
 [Setup]
 AppId=NanzLab.EasyDeX
 AppName=EasyDeX
-AppVersion=0.1.0
+AppVersion={#GetStringFileInfo("..\artifacts\win-x64\EasyDeX.exe", "ProductVersion")}
 AppPublisher=NanzLab
 DefaultDirName={localappdata}\Programs\EasyDeX
 PrivilegesRequired=lowest

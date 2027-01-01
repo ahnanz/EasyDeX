@@ -2,7 +2,13 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.1.0 preview** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.1.0-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+
+| Release stage | Versions | Example tag |
+| --- | --- | --- |
+| Alpha | 0.1.0 through 0.5.x | `v0.1.0-alpha` |
+| Beta | 0.6.0 through 0.9.x | `v0.6.0-beta` |
+| Stable | 1.0.0 onward | `v1.0.0` |
 
 ## Get started
 
@@ -70,4 +76,4 @@ git remote add origin https://github.com/YOUR-ACCOUNT/EasyDeX.git
 git push -u origin main
 ```
 
-Pull requests and `main` pushes build, test and package on Windows. Pushing a `v*` tag creates a draft release with both packages. Review the [third-party notices](THIRD-PARTY-NOTICES.md) and choose your project license before public distribution.
+Pull requests and `main` pushes build, test and package on Windows. Set the numeric `VersionPrefix` in `src/EasyDeX.App/EasyDeX.App.csproj`; the build derives the stage suffix automatically. Pushing a matching `v*` tag creates a draft release with both packages. Alpha and Beta drafts are marked as GitHub prereleases. Review the [third-party notices](THIRD-PARTY-NOTICES.md) and choose your project license before public distribution.

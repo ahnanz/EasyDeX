@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — Preview
+## 0.1.0-alpha
 
 - Windows desktop shell, EasyDeX branding, themes and device diagnostics.
 - USB and Wi-Fi ADB, scrcpy sessions, Android desktop requests and guided Samsung Wireless DeX setup.
