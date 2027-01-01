@@ -58,7 +58,8 @@ public class BridgeTests
         var slow = LinkStats.From([8,9,7,80,5,9,82,6,10,5]);
         Assert.Equal(LinkStats.Clear, clear.Recommended);
         Assert.Equal(LinkStats.Constrained, slow.Recommended);
-        Assert.True(slow.TransferLimit < clear.TransferLimit);
+        Assert.Equal(0, clear.TransferLimit);
+        Assert.Equal(0, slow.TransferLimit); // Sporadic spikes alone should not throttle a copy.
         var session = new Session("phone",Mode.Mirror);
         var settings = new Settings { Codec = "av1" };
         Assert.Contains("--video-codec=av1", session.Arguments(settings));
