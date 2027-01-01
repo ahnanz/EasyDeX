@@ -43,7 +43,8 @@ public class BridgeTests
     public void AppLaunchUsesSeparateDisplayAndAdaptiveProfile()
     {
         var args = new Session("phone", Mode.App, Package:"com.example").Arguments(new(), LinkStats.Constrained).ToArray();
-        Assert.Contains("--new-display=1280x720/160", args);
+        Assert.Contains("--new-display=1600x900/160", args);
+        Assert.Contains("--max-size=1280", args);
         Assert.Contains("--vd-desktop-mode", args);
         Assert.Contains("--start-app=com.example", args);
         Assert.Contains("--video-bit-rate=4M", args);

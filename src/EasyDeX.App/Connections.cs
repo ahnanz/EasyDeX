@@ -23,7 +23,7 @@ public partial class MainWindow
     {
         transferLimit = link.LimitFor(prefs, running?.Mode, phone?.Wireless == true);
         latency.Text = link.Count == 0 ? "—" : $"{link.Median:0.#} ms";
-        linkStatus.Text = $"{link}   ·   Next Wi-Fi stream: " +
+        linkStatus.Text = $"{link}   ·   Next Wi-Fi video limit: " +
             (prefs.Adaptive ? $"{link.Recommended.Size}px / 60 FPS / {link.Recommended.Mbps} Mbps" : prefs.Quality.Name) +
             (transferLimit > 0 ? $"\nTransfer ceiling: {Entry.Size(transferLimit)}/s" : "");
     }

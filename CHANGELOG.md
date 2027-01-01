@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2-alpha
+
+- Keep the Android workspace independent of streaming quality. Default to 1600 × 900 at 160 dpi and fit the client to the monitor work area.
+- Hide the Android software keyboard on virtual displays by default while retaining PC typing.
+- Auto-hide the top-center stream controls and Files drawer. Preserve active file drags.
+
 ## 0.2.1-alpha
 
 - Seamless absolute mouse input by default, optional captured mode, and virtual-display keyboard routing.

@@ -18,7 +18,10 @@ public class Settings
     public string Modifier { get; set; } = "lalt";
     public bool CaptureMouse { get; set; }
     public bool LocalKeyboard { get; set; } = true;
+    public bool ShowDesktopIme { get; set; }
+    public int DesktopWidth { get; set; } = 1600;
     public bool StreamDock { get; set; } = true;
+    public bool AutoHideDock { get; set; } = true;
     public bool PerformanceOverlay { get; set; }
     public string DropFolder { get; set; } = "/sdcard/Download";
     public bool Audio { get; set; } = true;
@@ -46,7 +49,14 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
     public bool Video => Mode is not (Mode.Audio or Mode.Control);
     public bool Captured(Settings settings) => Mode == Mode.Control || settings.CaptureMouse;
 
-    public IEnumerable<string> Arguments(Settings s, Profile? wireless = null)
+    public static int FitWindow(int width, int workWidth, int workHeight)
+    {
+        // Leave room for window chrome and the taskbar; keep the client 16:9.
+        var available = Math.Min(workWidth * .92, workHeight * .90 * 16 / 9);
+        return Math.Max(16, (int)Math.Min(width, available) / 16 * 16);
+    }
+
+    public IEnumerable<string> Arguments(Settings s, Profile? wireless = null, int workWidth = 3840, int workHeight = 2160)
     {
         var quality = wireless ?? s.Quality;
         yield return $"--serial={Serial}";
@@ -78,9 +88,15 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
         yield return "--push-target=" + s.DropFolder.TrimEnd('/') + "/";
         if (Virtual)
         {
-            yield return $"--new-display={quality.Size}x{quality.Size * 9 / 16}/160";
+            // The Samsung launcher needs more vertical space than 720p at 160 dpi.
+            // Only constrain the encoder below, never the Android workspace.
+            var width = s.DesktopWidth is 1920 or 2560 ? s.DesktopWidth : 1600;
+            yield return $"--new-display={width}x{width * 9 / 16}/160";
+            yield return "--render-fit=letterbox";
+            if (!s.Fullscreen)
+                yield return $"--window-width={FitWindow(width, workWidth, workHeight)}";
             yield return "--vd-name=EasyDeX";
-            if (s.LocalKeyboard) yield return "--display-ime-policy=local";
+            yield return s.ShowDesktopIme ? "--display-ime-policy=local" : "--display-ime-policy=hide";
             yield return "--vd-desktop-mode";
             yield return "--no-vd-destroy-content";
             if (Package != null) yield return $"--start-app={Package}";

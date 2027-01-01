@@ -20,12 +20,14 @@ public partial class MainWindow
         readonly HwndSource host;
         readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(160) };
         readonly TextBlock message, performance;
+        readonly WrapPanel buttons;
         readonly Window dock;
         readonly CancellationTokenSource scope = new();
         Window? drawer, dropSurface;
         DateTime lastDrag;
         nint video;
-        bool registered, disposed;
+        bool registered, disposed, exporting;
+        long controlsUntil, drawerUntil;
         DateTime hideMessage;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -37,6 +39,9 @@ public partial class MainWindow
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint window, StringBuilder name, int capacity);
         [DllImport("user32.dll")] static extern nint GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool GetWindowRect(nint window, out Rect rect);
+        [DllImport("user32.dll")] static extern bool GetClientRect(nint window, out Rect rect);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(nint window, ref CursorPoint point);
+        [DllImport("user32.dll")] static extern uint GetDpiForWindow(nint window);
         [DllImport("user32.dll")] static extern bool IsIconic(nint window);
         [DllImport("user32.dll")] static extern bool IsWindow(nint window);
         [DllImport("user32.dll")] static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
@@ -60,7 +65,7 @@ public partial class MainWindow
             var panelOn = main.Btn("On", () => main.PanelPower(true));
             foreach (var button in new[] { files, panelOff, panelOn })
                 button.Padding = new Thickness(9, 5, 9, 5);
-            var buttons = Row(files, panelOff, panelOn);
+            buttons = Row(files, panelOff, panelOn);
             buttons.Visibility = main.prefs.StreamDock ? Visibility.Visible : Visibility.Collapsed;
             var box = main.Card(buttons, performance, message);
             box.Padding = new Thickness(8,6,4,3);
@@ -115,12 +120,34 @@ public partial class MainWindow
                 video = process.MainWindowHandle;
                 if (video == 0) return;
                 new WindowInteropHelper(dock).Owner = video;
+                controlsUntil = Environment.TickCount64 + 2200;
             }
             if (!IsWindow(video)) { Dispose(); return; }
             SetKeys(GetForegroundWindow() == video);
             UpdateDropSurface();
+            var origin = new CursorPoint();
+            if (IsIconic(video) || !GetClientRect(video, out var client) || !ClientToScreen(video, ref origin))
+            {
+                if (dock.IsVisible) dock.Hide();
+                return;
+            }
+            var now = Environment.TickCount64;
+            var scale = Math.Max(96u, GetDpiForWindow(video)) / 96d;
+            var center = origin.X + client.Right / 2;
+            var nearEdge = GetCursorPos(out var cursor) && Math.Abs(cursor.X - center) < 130 * scale &&
+                cursor.Y >= origin.Y && cursor.Y < origin.Y + 26 * scale && GetForegroundWindow() == video;
+            var hovering = dock.IsVisible && dock.IsMouseOver;
+            if (drawer != null && main.prefs.AutoHideDock)
+            {
+                if (drawer.IsMouseOver || hovering || exporting || GetAsyncKeyState(1) < 0)
+                    drawerUntil = now + 2000;
+                else if (now >= drawerUntil || !drawer.IsActive) drawer.Close();
+            }
+            if (nearEdge || hovering || drawer != null) controlsUntil = now + 1400;
+            var showButtons = main.prefs.StreamDock && (!main.prefs.AutoHideDock || now < controlsUntil);
+            buttons.Visibility = showButtons ? Visibility.Visible : Visibility.Collapsed;
             bool toast = DateTime.UtcNow < hideMessage;
-            if (IsIconic(video) || !(toast || main.prefs.StreamDock || main.prefs.PerformanceOverlay))
+            if (!(toast || showButtons || main.prefs.PerformanceOverlay))
             {
                 if (dock.IsVisible) dock.Hide();
                 return;
@@ -131,10 +158,10 @@ public partial class MainWindow
                 performance.Text = $"{main.fps}   ·   ADB {main.link.Median:0.#} ms";
             if (!dock.IsVisible) dock.Show();
             var handle = new WindowInteropHelper(dock).Handle;
-            if (GetWindowRect(video, out var target) && GetWindowRect(handle, out var bounds))
+            if (GetWindowRect(handle, out var bounds))
             {
-                int x = Math.Max(target.Left, target.Right - (bounds.Right - bounds.Left) - 18);
-                int y = target.Bottom - (bounds.Bottom - bounds.Top) - 18;
+                int x = Math.Max(origin.X, center - (bounds.Right - bounds.Left) / 2);
+                int y = origin.Y + (int)(8 * scale);
                 if (bounds.Left != x || bounds.Top != y)
                     SetWindowPos(handle, 0, x, y, 0, 0, 0x15); // NOSIZE | NOZORDER | NOACTIVATE
             }
@@ -256,12 +283,14 @@ public partial class MainWindow
                 if (selection.Length == 0) return;
                 e.Handled = true;
                 Mouse.Capture(null);
+                exporting = true;
                 try
                 {
                     new ExplorerDrop(transfers, folder, selection, Path.Combine(Staging, Guid.NewGuid().ToString("N")),
                         m => main.Dispatcher.Invoke(() => { if (!disposed) main.StreamNotice(m); })).Start();
                 }
                 catch (Exception ex) { main.StreamNotice(ex.Message); }
+                finally { exporting = false; }
             };
             var body = main.Card(location, Row(
                 main.RunBtn("↑ Up", () => Load(folder == "/sdcard" ? folder : folder[..folder.LastIndexOf('/')])),
@@ -275,6 +304,12 @@ public partial class MainWindow
             };
             new WindowInteropHelper(drawer).Owner = video;
             AttachDrop(drawer, () => folder, body);
+            drawerUntil = Environment.TickCount64 + 3000;
+            drawer.PreviewKeyDown += (_, e) =>
+            {
+                drawerUntil = Environment.TickCount64 + 3000;
+                if (e.Key == Key.Escape && !exporting) drawer?.Close();
+            };
             drawer.Closed += (_,_) => { drawer = null; ticket++; };
             drawer.Show();
             _ = main.Guard(() => Load(folder));

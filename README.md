@@ -2,7 +2,7 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.2.1-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.2.2-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
 
 | Release stage | Versions | Example tag |
 | --- | --- | --- |
@@ -31,7 +31,9 @@ Video opens in a separate scrcpy or Wireless Display window. Native DeX requires
 
 ### Desktop independence and phone power
 
-Desktop and App sessions target their virtual display with SDK key events, local IME, absolute pointer coordinates and scrcpy keep-active. The phone can still affect single-instance applications, shared clipboard, audio, lock screens and other system-wide state. Under **Settings → Desktop & input**, switch to **Captured (UHID)** for relative mouse input (tap left Alt to release). Disable display-targeted typing for a physical keyboard layout. Input-only sessions still use UHID.
+Desktop and App sessions default to a **1600 × 900 workspace at 160 dpi**. Wi-Fi quality limits the encoded video rather than changing Android's layout. The initial Windows client scales down to fit the monitor work area. Choose 1920 × 1080 or 2560 × 1440 under **Settings → Desktop & input** and restart the stream if you want more workspace.
+
+Desktop and App sessions target their virtual display with SDK key events, absolute pointer coordinates and scrcpy keep-active. EasyDeX requests a hidden Android software keyboard on these displays. To opt back in, enable **Show Android on-screen keyboard on virtual displays** and restart. The phone can still affect single-instance applications, shared clipboard, audio, lock screens and other system-wide state. Under **Settings → Desktop & input**, switch to **Captured (UHID)** for relative mouse input (tap left Alt to release). Disable display-targeted typing for a physical keyboard layout. Input-only sessions still use UHID.
 
 When the stream has focus, **Left Alt+C** turns off the phone panel and **Left Alt+Shift+C** restores it. Ctrl+C stays available for copy. Windows registers the Alt shortcuts while the stream is foreground; both Alt keys can match. The dock has matching buttons. These commands use a separate control-only instance of the bundled scrcpy 5.2 server on the handset's display 0, with no second video stream. The first request may take a moment.
 
@@ -39,6 +41,7 @@ For phones with screen lock type **None**, optionally enable **Settings → Phon
 
 ## EasyTransfer
 
+- Hover at the **top center** of the video to reveal Files and screen controls. The controls hide after about 1.4 seconds away. Files closes when you switch away, press Escape or leave the drawer idle with the pointer outside it. Disable **Auto-hide controls and Files** in Desktop & input to keep them visible.
 - **Explorer → stream:** hold the drag over the video until the destination appears, then release, or drop on the Files control. These targets use the verified queue. When the native scrcpy window receives a drop instead, it pushes directly to the configured folder without queue verification and treats APKs as install requests. Default folder: `/sdcard/Download`. Change it under **Settings → EasyTransfer** before launching.
 - **Stream → Explorer:** click **Files** on the stream and drag selected items from that drawer to Explorer. This browses Android shared storage; dragging pixels out of arbitrary Android apps does not expose the underlying file to Windows.
 - Drag files and folders between panes or from Explorer onto the highlighted Galaxy pane. Run Explorer and EasyDeX at the same privilege level. Phone-to-Explorer drops use Windows virtual files. Requested files are staged and verified locally before opening their streams. Keep enough local disk space for staging and the final destination. For long paths or large exports use **Receive**.
@@ -59,7 +62,7 @@ Use **Displays → Sample link** before launching a Wi-Fi stream. For best resul
 
 EasyDeX uses a persistent ADB shell channel. Two-second sampling pauses during streaming when neither the visible dashboard, performance overlay nor Adaptive transfers need it. Median and 90th-percentile round trips are estimates of connection responsiveness, **not** input-to-screen latency or measured bandwidth. The default policy chooses a starting profile based on the most recent 12 samples:
 
-| ADB round trips | Landscape desktop | H.264 target |
+| ADB round trips | Landscape video limit | H.264 target |
 | --- | --- | --- |
 | Median under 14 ms and p90 under 28 ms | 1080p | 8 Mbps |
 | Median ≥30 ms or p90 ≥65 ms | 720p | 4 Mbps |

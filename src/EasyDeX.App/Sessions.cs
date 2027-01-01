@@ -108,7 +108,8 @@ public partial class MainWindow
         Stop();
         var wireless = phone!.Wireless && prefs.Adaptive && session.Mode is not (Mode.Control or Mode.Audio)
             ? link.Recommended : null;
-        var info = Bridge.Command(adb.Scrcpy, session.Arguments(prefs, wireless));
+        var area = Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+        var info = Bridge.Command(adb.Scrcpy, session.Arguments(prefs, wireless, area.Width, area.Height));
         info.Environment["ADB"] = adb.Adb;
         var p = Process.Start(info) ?? throw new IOException("scrcpy did not start.");
         stream = p;
@@ -211,7 +212,7 @@ public partial class MainWindow
                 }), ids, Btn("Input only", () => Start(new(serial, Mode.Control, display)), true),
                     Btn("Capture display", () => Start(new(serial, Mode.Display, display)))),
                 details),
-            Card(Text("Controls", 17, ink, true), Text($"Left Alt+C turns off the phone panel. Left Alt+Shift+C restores it. F11 toggles fullscreen. In capture mode tap {prefs.Modifier} to release the mouse.", 14, muted),
+            Card(Text("Controls", 17, ink, true), Text($"Move to the top center of the video for Files and phone controls. Left Alt+C turns off the phone panel. Left Alt+Shift+C restores it. F11 toggles fullscreen. In capture mode tap {prefs.Modifier} to release the mouse.", 14, muted),
                 Text("Drop files on the stream to send them. Use Files on the stream to drag phone files into Explorer.", 14, muted),
                 Btn("Streaming preferences", () => Navigate("Settings"))));
     }

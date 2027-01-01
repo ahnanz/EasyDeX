@@ -1,5 +1,11 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.2.2-alpha priority checks
+
+- [ ] On the 1920 × 1200 monitor, launch Desktop with 720p and 900p video limits. In both cases check that the entire first row, search field and Android taskbar are visible. Repeat on Wi-Fi Auto and after resizing or maximizing the window.
+- [ ] Focus app drawer Search and an Android text editor. Type with the PC keyboard and confirm the on-screen keyboard stays hidden. Check the handset keyboard remains available. Test the explicit on-screen keyboard opt-in after restarting.
+- [ ] Hover at the top center, open Files and drag to Explorer. Ensure the drawer stays open during the drag, then hides after leaving it. Check Escape, the persistent controls option and fullscreen.
+
 ## 0.2.1-alpha priority checks
 
 - [ ] Use Desktop, focus a document on the PC, open a different app on the handset and type in both. Check that keys go to the correct display. Rotate the handset and use Home/Back; note any effect on desktop focus or orientation.
