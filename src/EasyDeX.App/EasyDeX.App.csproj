@@ -10,13 +10,14 @@
     <Nullable>enable</Nullable>
     <ApplicationIcon>../../assets/EasyDeX.ico</ApplicationIcon>
     <Company>NanzLab</Company>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.2.0</VersionPrefix>
     <VersionSuffix Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(VersionPrefix)', '^0\.[1-5]\.'))">alpha</VersionSuffix>
     <VersionSuffix Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(VersionPrefix)', '^0\.[6-9]\.'))">beta</VersionSuffix>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.10.0"/>
     <ProjectReference Include="../EasyDeX.Core/EasyDeX.Core.csproj"/>
     <Resource Include="../../assets/EasyDeX.png" Link="Logo.png"/>
     <Resource Include="../../assets/EasyDeX.ico" Link="Logo.ico"/>

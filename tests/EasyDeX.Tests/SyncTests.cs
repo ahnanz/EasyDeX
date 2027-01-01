@@ -45,8 +45,13 @@ public class SyncTests
     public async Task UploadPartitionsLargeFilesAndWaitsForAcknowledgement()
     {
         var peer = new Peer("OKAYOKAYOKAY\0\0\0\0"u8.ToArray());
-        using var file = new MemoryStream(new byte[65537]);
-        await new Sync(peer, default).Copy("abc","/sdcard/test",file,true,_ => {},() => false);
+        var bytes = new byte[65537];
+        new Random(55).NextBytes(bytes.AsSpan(0,65536));
+        using var file = new MemoryStream(bytes);
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        await new Sync(peer, default).Copy("abc","/sdcard/test",file,true,_ => {},() => false,digest:hash);
+        Assert.Equal(System.Security.Cryptography.SHA256.HashData(bytes),hash.GetHashAndReset());
+        Assert.Equal(bytes[..65536],peer.Requests.ToArray().AsSpan((int)peer.Requests.Length - 65536 - 17,65536).ToArray());
         string data = Encoding.ASCII.GetString(peer.Requests.ToArray());
         Assert.Contains("/sdcard/test,33204DATA\0\0\u0001\0", data);
         Assert.Contains("DATA\u0001\0\0\0\0DONE", data);
