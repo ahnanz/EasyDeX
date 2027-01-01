@@ -247,8 +247,7 @@ public partial class MainWindow
         _ = Guard(async () =>
         {
             var result = await adb.Shell(serial, "cmd package query-activities --brief --components -a android.intent.action.MAIN -c android.intent.category.LAUNCHER", Token);
-            packages = result.Split('\n').Select(x => x.Trim().Split('/')[0])
-                .Where(x => Regex.IsMatch(x, @"^[a-zA-Z][a-zA-Z0-9_.]+$")).Distinct().ToArray();
+            packages = DesktopNavigation.Packages(result);
             Filter();
         });
     }

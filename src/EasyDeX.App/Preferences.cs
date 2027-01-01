@@ -16,11 +16,28 @@ public partial class MainWindow
         var rate = new TextBox { Text = prefs.Quality.Mbps.ToString(), Width = 70 };
         var cap = new TextBox { Text = prefs.CustomKiB.ToString(), Width = 110 };
         var dropPath = new TextBox { Text = prefs.DropFolder };
-        FrameworkElement ChoiceField(string label, string[] options, string value, Action<string> change) =>
-            Stack(Text(label, 12, muted), Choice(options, value, v => _ = Guard(() =>
+        FrameworkElement ChoiceField(string label, string[] options, string value, Action<string> change, string? help = null)
+        {
+            var title = Group(new StackPanel { Orientation = Orientation.Horizontal }, Text(label, 12, muted));
+            if (help != null)
+            {
+                var icon = Text("\uE946", 15, accent);
+                icon.FontFamily = new FontFamily("Segoe Fluent Icons");
+                icon.Padding = new Thickness(7,2,5,2);
+                icon.Cursor = System.Windows.Input.Cursors.Help;
+                icon.Focusable = true;
+                icon.ToolTip = new ToolTip { Content = Text(help, 13, ink), Background = surface,
+                    MaxWidth = 360, Padding = new Thickness(14), BorderBrush = edge };
+                ToolTipService.SetInitialShowDelay(icon, 150);
+                ToolTipService.SetShowDuration(icon, 30000);
+                System.Windows.Automation.AutomationProperties.SetName(icon, help);
+                title.Children.Add(icon);
+            }
+            return Stack(title, Choice(options, value, v => _ = Guard(() =>
             {
                 change(v); Save(); return Task.CompletedTask;
             })));
+        }
         FrameworkElement Folder(string title, string path, Action<string> change) =>
             Stack(Text(path, 13, muted), Btn(title, () =>
             {
@@ -48,8 +65,8 @@ public partial class MainWindow
                 Notify("Default settings restored.");
             })),
             Card(Text("Desktop & input", 17, ink, true),
-                ChoiceField("EasyDeX desktop navigation bar", ["When locked", "Always", "Off"], prefs.NavigationBar, v => prefs.NavigationBar = v),
-                Text("Adds Back, Home and Recents when the phone lock screen hides Samsung’s taskbar. Choose Always if lock detection is unavailable.", 13, muted),
+                ChoiceField("EasyDeX desktop taskbar", ["When locked", "Always", "Off"], prefs.NavigationBar, v => prefs.NavigationBar = v),
+                Text("Adds navigation, app shortcuts and status when the phone lock screen hides Samsung’s taskbar. Choose Always if lock detection is unavailable.", 13, muted),
                 ChoiceField("Android workspace · 160 dpi", ["1600 × 900", "1920 × 1080", "2560 × 1440"],
                     $"{prefs.DesktopWidth} × {prefs.DesktopWidth * 9 / 16}", v => prefs.DesktopWidth = int.Parse(v.Split(' ')[0])),
                 Text("Desktop and app windows keep this layout even when Wi-Fi lowers the video resolution. Restart the stream after changing it.", 13, muted),
@@ -66,11 +83,10 @@ public partial class MainWindow
                 Row(ChoiceField("Profile", Profile.Presets.Select(x => x.Name).Append("Custom").ToArray(), prefs.Quality.Name,
                     v => { if (v != "Custom") { prefs.Quality = Profile.Presets.First(x => x.Name == v); Navigate(page); } }),
                     ChoiceField("Video codec", ["h264","h265","av1"], prefs.Codec, v => prefs.Codec = v),
-                    ChoiceField("Decoder", ["auto","d3d11va","disabled"], prefs.Decoder, v => prefs.Decoder = v),
-                    ChoiceField("Shortcut key", ["lalt","ralt","lctrl","rctrl","lsuper","rsuper"], prefs.Modifier, v => prefs.Modifier = v)),
-                Text("Decoder · auto tries GPU decoding first, then falls back to the CPU. d3d11va requests Windows Direct3D 11 GPU decoding. disabled uses the CPU only; try it for graphics glitches.", 13, muted),
-                Text("Shortcut key · l / r means left / right. alt = Alt, ctrl = Ctrl, super = Windows. Tap the selected key to release a captured mouse. Hold it with H for Home, B for Back, S for Recents or Q to quit the stream. Choose Alt to keep Ctrl shortcuts available.", 13, muted),
-                Text("Fixed shortcuts · F11 toggles fullscreen. Left Alt+C turns the phone panel off; add Shift to restore it. In EasyDeX, Ctrl+Shift+X stops streaming and F5 refreshes the page.", 13, muted),
+                    ChoiceField("Decoder", ["auto","d3d11va","disabled"], prefs.Decoder, v => prefs.Decoder = v,
+                        "auto — Try the GPU first, then fall back to the CPU.\n\nd3d11va — Request GPU decoding through Windows Direct3D 11.\n\ndisabled — Decode on the CPU. Try this for graphics glitches."),
+                    ChoiceField("Shortcut key", ["lalt","ralt","lctrl","rctrl","lsuper","rsuper"], prefs.Modifier, v => prefs.Modifier = v,
+                        "l / r = left / right. alt = Alt, ctrl = Ctrl, super = Windows. Choose Alt to keep Ctrl shortcuts available.\n\nTap to release a captured mouse. Hold with H for Home, B for Back, S for Recents or Q to quit.\n\nF11 toggles fullscreen. Left Alt+C turns the phone panel off; add Shift to restore it.\n\nEasyDeX: Ctrl+Shift+X stops streaming. F5 refreshes the page.")),
                 Row(Stack(Text("Width",12,muted),size), Stack(Text("FPS",12,muted),fpsLimit), Stack(Text("Mbps",12,muted),rate)),
                 Btn("Apply custom profile", () =>
                 {

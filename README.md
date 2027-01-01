@@ -2,7 +2,7 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.2.3-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.2.4-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
 
 | Release stage | Versions | Example tag |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Video opens in a separate scrcpy or Wireless Display window. Native DeX requires
 
 ### Desktop independence and phone power
 
-When Android reports that the phone lock screen is showing, EasyDeX adds Back, Home and Recents to the bottom of the Desktop window. This fallback targets the virtual display; it cannot restore Samsung’s native taskbar or override lock-screen restrictions. Select **Settings → Desktop & input → EasyDeX desktop navigation bar → Always** if One UI does not report lock state.
+When Android reports that the phone lock screen is showing, EasyDeX overlays a full-width taskbar on Desktop. Navigation is on the left, app search and shortcuts in the middle, and Files, connection, phone battery and the PC clock on the right. Search uses Android package names. Shortcuts target Samsung Phone, Google Messages and Samsung Camera; availability depends on installed apps and One UI restrictions. This overlay cannot restore Samsung’s native taskbar or override lock-screen restrictions. Select **Settings → Desktop & input → EasyDeX desktop taskbar → Always** if One UI does not report lock state.
 
 Desktop and App sessions default to a **1600 × 900 workspace at 160 dpi**. Wi-Fi quality limits the encoded video rather than changing Android's layout. The initial Windows client scales down to fit the monitor work area. Choose 1920 × 1080 or 2560 × 1440 under **Settings → Desktop & input** and restart the stream if you want more workspace.
 

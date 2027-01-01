@@ -1,5 +1,12 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.2.4-alpha priority checks
+
+- [ ] Verify QR and manual pairing display a dismissible success toast inside Home, with no modal dialog. Hover over the two Settings info icons in both themes.
+- [ ] Hover over shell output, focus it, select text and scroll in both Windows themes. Background should remain dark and text readable.
+- [ ] Lock and unlock during Desktop. Confirm the full-width overlay tracks window movement, resizing, mixed DPI and fullscreen, then disappears on unlock. Test app search and launches on the virtual display. Check the handset stays on its original screen.
+- [ ] Reveal the top controls, test screen power, browse Downloads and Photos, and drag to and from Explorer.
+
 ## 0.2.3-alpha priority checks
 
 - [ ] Pair via QR and code. Verify Home and success popup only after pairing succeeds. Launch both Desktop and Mirror from Home.

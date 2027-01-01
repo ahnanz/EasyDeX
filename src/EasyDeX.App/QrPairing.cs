@@ -6,15 +6,24 @@ namespace EasyDeX;
 public partial class MainWindow
 {
     CancellationTokenSource? qrSession;
+    int toastVersion;
+
+    void DismissPairToast(object sender, RoutedEventArgs e) => PairToast.Visibility = Visibility.Collapsed;
 
     void PairingComplete(bool connected)
     {
         if (Token.IsCancellationRequested) return;
         Navigate("Home");
         _ = Guard(Refresh);
-        MessageBox.Show(this, connected ? "Your phone paired and connected successfully." :
-            "Your phone paired successfully. If it doesn’t appear in the device list, use Connect with the address and port on the Wireless debugging screen.",
-            "Pairing successful", MessageBoxButton.OK, MessageBoxImage.Information);
+        PairDetail.Text = connected ? "Your phone is connected over Wi-Fi." :
+            "If your phone doesn’t appear, enter the Wireless debugging address and port in Connect.";
+        PairToast.Visibility = Visibility.Visible;
+        var version = ++toastVersion;
+        _ = Guard(async () =>
+        {
+            await Task.Delay(connected ? 4500 : 8000, Token);
+            if (version == toastVersion) PairToast.Visibility = Visibility.Collapsed;
+        });
     }
 
     Border QrCard()

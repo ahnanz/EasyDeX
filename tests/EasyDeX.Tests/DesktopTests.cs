@@ -3,6 +3,16 @@ using Xunit;
 
 public class DesktopTests
 {
+    [Fact]
+    public void DesktopLauncherFiltersComponentsAndNeverTargetsPhoneDisplay()
+    {
+        var packages = DesktopNavigation.Packages("3 activities found:\n com.test/.Main\r\ncom.test/.Other\nbad;name/.Main");
+        Assert.Equal("com.test", Assert.Single(packages));
+        Assert.Contains("--display 12 ", DesktopNavigation.Launch(12, packages[0]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DesktopNavigation.Launch(0, packages[0]));
+        Assert.Throws<ArgumentException>(() => DesktopNavigation.Launch(12, "bad;name"));
+    }
+
     [Theory]
     [InlineData("  KeyguardServiceDelegate\n    showing=true\n    secure=false", true)]
     [InlineData("KeyguardServiceDelegate:\r\n  showing=false", false)]

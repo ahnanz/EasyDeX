@@ -10,7 +10,7 @@ public partial class MainWindow
 {
     // The video surface belongs to SDL, not the WPF dashboard. Use an owned
     // tool window so it follows this session without floating over other apps.
-    sealed class StreamTools : IDisposable
+    sealed partial class StreamTools : IDisposable
     {
         const int Off = 0x4510, On = 0x4511;
         readonly MainWindow main;
@@ -59,27 +59,27 @@ public partial class MainWindow
             this.session = session;
             destination = main.prefs.DropFolder;
             host = (HwndSource)PresentationSource.FromVisual(main);
-            message = main.Text("", 12, main.ink);
-            performance = main.Text("", 12, main.muted);
+            message = main.Text("", 12, Brushes.White);
+            performance = main.Text("", 12, Paint("#BCCEE7"));
             message.MaxWidth = 300;
             message.Visibility = performance.Visibility = Visibility.Collapsed;
-            var files = main.Btn("Files", ToggleDrawer);
-            files.ToolTip = $"Drag files out to Explorer, or drop here to send to {destination}";
-            var panelOff = main.Btn("Screen off", () => main.PanelPower(false));
-            var panelOn = main.Btn("On", () => main.PanelPower(true));
-            foreach (var button in new[] { files, panelOff, panelOn })
-                button.Padding = new Thickness(9, 5, 9, 5);
-            buttons = Row(files, panelOff, panelOn);
+            var files = Tool("\uE8B7", $"Browse phone files · Drop here to send to {destination}", ToggleDrawer, "Files");
+            var panelOff = Tool("\uE708", "Turn phone screen off · Left Alt+C", () => main.PanelPower(false), "Screen off");
+            var panelOn = Tool("\uE706", "Restore phone screen · Left Alt+Shift+C", () => main.PanelPower(true), "On");
+            buttons = Group(new WrapPanel(), files, new Border { Width = 1, Height = 18, Background = Paint("#526177"), Margin = new Thickness(5,0,5,0) }, panelOff, panelOn);
             buttons.Visibility = main.prefs.StreamDock ? Visibility.Visible : Visibility.Collapsed;
-            var box = main.Card(buttons, performance, message);
-            box.Padding = new Thickness(8,6,4,3);
-            message.Margin = performance.Margin = new Thickness(3,0,4,4);
+            var box = new Border { Background = Paint("#F21A2231"), BorderBrush = Paint("#526177"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(15),
+                Padding = new Thickness(5), Child = Stack(buttons, performance, message) };
+            message.Margin = performance.Margin = new Thickness(8,4,8,4);
             dock = new Window
             {
                 Title = "EasyDeX controls", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false, ShowActivated = false, SizeToContent = SizeToContent.WidthAndHeight,
-                Background = main.surface, Content = box, AllowDrop = true
+                AllowsTransparency = true, Background = Brushes.Transparent, Content = box, AllowDrop = true
             };
+            dock.SourceInitialized += (_, _) =>
+                ((HwndSource)PresentationSource.FromVisual(dock)).AddHook(KeepVideoFocus);
             AttachDrop(dock, () => destination, box);
             host.AddHook(Hotkey);
             timer.Tick += Tick;
@@ -140,7 +140,7 @@ public partial class MainWindow
             var scale = Math.Max(96u, GetDpiForWindow(video)) / 96d;
             var center = origin.X + client.Right / 2;
             if (session.Mode == Mode.Desktop && main.desktopId is > 0)
-                UpdateNavigation(center, origin.Y + client.Bottom, now);
+                UpdateNavigation(origin.X, origin.Y + client.Bottom, client.Right, scale, now);
             var nearEdge = GetCursorPos(out var cursor) && Math.Abs(cursor.X - center) < 130 * scale &&
                 cursor.Y >= origin.Y && cursor.Y < origin.Y + 26 * scale && GetForegroundWindow() == video;
             var hovering = dock.IsVisible && dock.IsMouseOver;
@@ -193,41 +193,36 @@ public partial class MainWindow
             }
         }
 
-        void UpdateNavigation(int center, int bottom, long now)
+        void UpdateNavigation(int left, int bottom, int width, double scale, long now)
         {
             var mode = main.prefs.NavigationBar;
             if (mode == "When locked" && !checkingLock && now >= nextCheck) _ = main.Guard(CheckLock);
             if (!(mode == "Always" || mode == "When locked" && locked == true))
             {
+                launcher?.Close();
                 if (navigation?.IsVisible == true) navigation.Hide();
                 return;
             }
             if (navigation == null)
             {
-                Button Key(string label, string code) => main.RunBtn(label, async () =>
-                {
-                    if (disposed || main.stream != process || main.desktopId is not int id || id <= 0) return;
-                    await main.adb.Shell(session.Serial, $"input -d {id} keyevent KEYCODE_{code}", scope.Token, 5);
-                });
                 navigation = new Window
                 {
-                    Title = "EasyDeX desktop navigation", WindowStyle = WindowStyle.None,
+                    Title = "EasyDeX desktop taskbar", WindowStyle = WindowStyle.None,
                     ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false,
-                    SizeToContent = SizeToContent.WidthAndHeight, Background = main.surface,
-                    Content = new Border { Padding = new Thickness(8,6,0,0),
-                        Child = Row(Key("Back", "BACK"), Key("Home", "HOME"), Key("Recents", "APP_SWITCH")) }
+                    Width = width / scale, Height = 46, Background = Paint("#202127"),
+                    Opacity = .96, Content = Taskbar()
                 };
                 new WindowInteropHelper(navigation).Owner = video;
                 navigation.SourceInitialized += (_, _) =>
                     ((HwndSource)PresentationSource.FromVisual(navigation)).AddHook(KeepVideoFocus);
             }
+            UpdateStatus(width / scale);
             if (!navigation.IsVisible) navigation.Show();
             var handle = new WindowInteropHelper(navigation).Handle;
             if (!GetWindowRect(handle, out var bounds)) return;
-            int x = center - (bounds.Right - bounds.Left) / 2;
-            int y = bottom - (bounds.Bottom - bounds.Top) - 6;
-            if (bounds.Left != x || bounds.Top != y)
-                SetWindowPos(handle, 0, x, y, 0, 0, 0x15);
+            int height = (int)Math.Round(46 * scale);
+            if (bounds.Left != left || bounds.Bottom != bottom || bounds.Right - bounds.Left != width || bounds.Bottom - bounds.Top != height)
+                SetWindowPos(handle, 0, left, bottom - height, width, height, 0x14);
         }
 
         static nint KeepVideoFocus(nint window, int msg, nint wparam, nint lparam, ref bool handled)
@@ -288,21 +283,23 @@ public partial class MainWindow
 
         void AttachDrop(Window window, Func<string> folder, Border highlight)
         {
+            var normal = highlight.Background;
+            var hover = window == dock ? Paint("#204D84") : main.soft;
             window.AllowDrop = true;
             void Hover(object sender, DragEventArgs e)
             {
                 var valid = e.AllowedEffects.HasFlag(DragDropEffects.Copy) && e.Data.GetDataPresent(DataFormats.FileDrop);
                 e.Effects = valid ? DragDropEffects.Copy : DragDropEffects.None;
-                highlight.Background = valid ? main.soft : main.surface;
+                highlight.Background = valid ? hover : normal;
                 e.Handled = true;
             }
             window.PreviewDragEnter += Hover;
             window.PreviewDragOver += Hover;
-            window.PreviewDragLeave += (_,_) => highlight.Background = main.surface;
+            window.PreviewDragLeave += (_,_) => highlight.Background = normal;
             window.PreviewDrop += (_,e) =>
             {
                 e.Handled = true;
-                highlight.Background = main.surface;
+                highlight.Background = normal;
                 e.Effects = DragDropEffects.None;
                 if (disposed || main.phone?.Serial != session.Serial || !e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
                 if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
@@ -318,8 +315,10 @@ public partial class MainWindow
         {
             if (drawer != null) { drawer.Close(); return; }
             var folder = destination;
-            var location = main.Text(folder, 13, main.muted);
-            var list = new ListBox { Height = 300, SelectionMode = SelectionMode.Extended };
+            var location = main.Text(folder, 13, main.accent);
+            var count = main.Text("Loading…", 12, main.muted);
+            var list = new ListBox { Height = 270, SelectionMode = SelectionMode.Extended,
+                BorderThickness = new Thickness(0), Background = main.surface, Foreground = main.ink };
             var transfers = new Transfers(main.adb, session.Serial, scope.Token, () => main.transferLimit);
             int ticket = 0;
             async Task Load(string path)
@@ -329,6 +328,7 @@ public partial class MainWindow
                 if (ticket != request || disposed) return;
                 folder = location.Text = path;
                 list.ItemsSource = items;
+                count.Text = $"{list.Items.Count} items";
             }
             list.MouseDoubleClick += (_,_) =>
             {
@@ -363,14 +363,20 @@ public partial class MainWindow
                 catch (Exception ex) { main.StreamNotice(ex.Message); }
                 finally { exporting = false; }
             };
-            var body = main.Card(location, Row(
-                main.RunBtn("↑ Up", () => Load(folder == "/sdcard" ? folder : folder[..folder.LastIndexOf('/')])),
-                main.RunBtn("Refresh", () => Load(folder))), list,
-                main.Text("Drag to Explorer, or drop Windows files here. Double-click a folder to open it.", 13, main.muted));
+            var close = main.Btn("✕", () => drawer?.Close());
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            close.ToolTip = "Close · Esc";
+            var body = main.Card(Columns(main.Text("Phone files", 18, main.ink, true), close),
+                Row(main.RunBtn("↑ Up", () => Load(folder == "/sdcard" ? folder : folder[..folder.LastIndexOf('/')])),
+                    main.RunBtn("Downloads", () => Load("/sdcard/Download")),
+                    main.RunBtn("Photos", () => Load("/sdcard/DCIM")),
+                    main.RunBtn("Refresh", () => Load(folder))),
+                location, list, count, main.Text("Drag to Explorer or drop files here to copy.", 13, main.muted));
             drawer = new Window
             {
-                Title = "EasyDeX  ·  Phone files", Content = body, Background = main.surface,
-                Width = 415, SizeToContent = SizeToContent.Height, ShowInTaskbar = false,
+                Title = "EasyDeX  ·  Phone files", Content = body, Background = Brushes.Transparent,
+                WindowStyle = WindowStyle.None, AllowsTransparency = true,
+                Width = 450, SizeToContent = SizeToContent.Height, ShowInTaskbar = false,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize
             };
             new WindowInteropHelper(drawer).Owner = video;
@@ -396,6 +402,7 @@ public partial class MainWindow
             SetKeys(false);
             if (!host.IsDisposed) host.RemoveHook(Hotkey);
             drawer?.Close();
+            launcher?.Close();
             navigation?.Close();
             dropSurface?.Close();
             dock.Close();

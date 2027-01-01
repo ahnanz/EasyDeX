@@ -16,7 +16,8 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             Background = Paint("#101826"), Foreground = Paint("#E0EAFB"), Padding = new Thickness(10),
-            IsUndoEnabled = false
+            Template = (ControlTemplate)FindResource("TerminalSurface"),
+            SelectionBrush = Paint("#4075BA"), SelectionTextBrush = Brushes.White, IsUndoEnabled = false
         };
         var input = new TextBox { FontFamily = output.FontFamily, IsEnabled = false };
         var scope = CancellationTokenSource.CreateLinkedTokenSource(Token);

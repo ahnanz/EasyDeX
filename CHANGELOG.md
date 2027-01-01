@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4-alpha
+
+- Replace the three-button fallback with a full-width desktop taskbar with navigation, app search, launches, connection, battery and clock.
+- Redesign the auto-hiding stream toolbar and phone file browser.
+- Show pairing success inside Home and move decoder and shortcut reference text into hover tips.
+- Keep shell output dark while hovering, focusing and selecting text.
+
 ## 0.2.3-alpha
 
 - Start Android Desktop or Mirror from Home. Confirm QR and code pairing on Home.
