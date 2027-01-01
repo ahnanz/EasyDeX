@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1-alpha
+
+- Add a separate Universal Mirror option under Displays for Android phones and tablets with SDK input, View only, Android 11+ audio and a compatibility retry.
+
 ## 0.3.0-alpha
 
 - Redesign EasyTransfer with independent PC and phone history, shortcuts to common folders, search, sorting and file-type icons.

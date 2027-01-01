@@ -1,6 +1,6 @@
 namespace EasyDeX.Core;
 
-public enum Mode { Mirror, Desktop, Display, Control, App, Record, Audio }
+public enum Mode { Mirror, Desktop, Display, Control, App, Record, Audio, UniversalMirror }
 public record Profile(string Name, int Size, int Fps, int Mbps)
 {
     public static readonly Profile[] Presets = [
@@ -48,6 +48,12 @@ public class Settings
 
 public record Session(string Serial, Mode Mode, int Display = 0, string? Package = null, string? Recording = null)
 {
+    public int? AndroidApi { get; init; }
+    public bool Compatibility { get; init; }
+    public bool ViewOnly { get; init; }
+    public bool RetryMirror(int exitCode, TimeSpan elapsed) => Mode == Mode.UniversalMirror &&
+        !Compatibility && Recording == null && exitCode == 1 && elapsed < TimeSpan.FromSeconds(20);
+
     public bool Virtual => Mode is Mode.Desktop or Mode.App;
     public bool Video => Mode is not (Mode.Audio or Mode.Control);
     public bool Captured(Settings settings) => Mode == Mode.Control || settings.CaptureMouse;
@@ -61,6 +67,11 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
 
     public IEnumerable<string> Arguments(Settings s, Profile? wireless = null, int workWidth = 3840, int workHeight = 2160)
     {
+        if (Mode == Mode.UniversalMirror)
+        {
+            foreach (var argument in UniversalArguments(s, wireless)) yield return argument;
+            yield break;
+        }
         var quality = wireless ?? s.Quality;
         yield return $"--serial={Serial}";
         yield return $"--window-title=EasyDeX  •  {Package ?? Mode.ToString()}";
@@ -115,5 +126,31 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
         yield return $"--video-bit-rate={quality.Mbps}M";
         yield return $"--hwdec={s.Decoder}";
         yield return "--print-fps";
+    }
+
+    IEnumerable<string> UniversalArguments(Settings settings, Profile? wireless)
+    {
+        if (AndroidApi is < 21) throw new NotSupportedException("Universal Mirror requires Android 5.0 or newer.");
+        var profile = Compatibility ? Profile.Presets[1] : wireless ?? settings.Quality;
+        yield return "--serial=" + Serial;
+        yield return "--window-title=EasyDeX  •  Universal Mirror";
+        yield return "--shortcut-mod=" + settings.Modifier;
+        yield return "--video-codec=h264";
+        yield return "--max-size=" + profile.Size;
+        yield return "--max-fps=" + profile.Fps;
+        yield return $"--video-bit-rate={profile.Mbps}M";
+        yield return Compatibility ? "--hwdec=disabled" : "--hwdec=auto";
+        yield return "--print-fps";
+        if (settings.Fullscreen) yield return "--fullscreen";
+        if (Compatibility || !settings.Audio || AndroidApi is < 30) yield return "--no-audio";
+        else if (wireless != null) yield return "--audio-buffer=35";
+        if (ViewOnly)
+        {
+            yield return "--no-control";
+            yield break;
+        }
+        yield return "--keyboard=sdk";
+        yield return "--mouse=sdk";
+        if (!settings.Clipboard) yield return "--no-clipboard-autosync";
     }
 }

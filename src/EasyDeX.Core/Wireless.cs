@@ -54,7 +54,7 @@ public record LinkStats(double Median, double P90, int Count)
     public int LimitFor(Settings settings, Mode? session, bool wireless) => settings.TransferMode switch
     {
         "Custom" => Math.Clamp(settings.CustomKiB, 64, 524288) * 1024,
-        "Adaptive" when wireless && session is Mode.Mirror or Mode.Desktop or Mode.Display or Mode.Record or Mode.App => TransferLimit,
+        "Adaptive" when wireless && session is Mode.Mirror or Mode.UniversalMirror or Mode.Desktop or Mode.Display or Mode.Record or Mode.App => TransferLimit,
         _ => 0
     };
     public override string ToString() => Count == 0 ? "No samples" : $"{Median:0.#} ms median  ·  {P90:0.#} ms p90";

@@ -2,7 +2,7 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.3.0-alpha** targets the S23 Ultra with One UI 9 / Android 17. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.3.1-alpha** adds Universal Mirror for Android phones and tablets alongside the existing Galaxy features. Hardware validation is still required; see [test matrix](docs/validation.md).
 
 | Release stage | Versions | Example tag |
 | --- | --- | --- |
@@ -25,11 +25,18 @@ Windows 11 x64 companion for Galaxy phones. **0.3.0-alpha** targets the S23 Ultr
 | Mode | How it works |
 | --- | --- |
 | Mirror | scrcpy video, audio, UHID keyboard and absolute pointer over USB or Wi-Fi. The handset and PC show the same content. |
+| Universal Mirror | Separate H.264 mirror for Android phones and tablets, with SDK input, View only and Compatibility options. |
 | Android desktop | Requests an Android 17 virtual display with desktop eligibility. The phone chooses the launcher; this does not force Samsung DeX. |
 | Wireless DeX | Windows Wireless Display receives Miracast. Start DeX manually on the phone, select the PC, then scan displays and select the new ID in EasyDeX. Try **Input only** with the scrcpy control window focused, or **Capture display** if the display is capturable. |
 | Apps | Searches launchable Android packages and starts an app on a new virtual display. Star frequent apps. |
 
 Video opens in a separate scrcpy or Wireless Display window. Native DeX requires compatible Wi-Fi Direct hardware, drivers and phone firmware. USB provides ADB transport; a USB cable alone does not start Samsung DeX. Input routing on secondary displays depends on One UI. When changing the connection, a stream may restart. Recordings and secondary display IDs require manual restart.
+
+### Universal Mirror
+
+Authorize the device over USB (Android 5.0+) or use wireless debugging pairing (Android 11+). Select it in the device list and choose **Displays → Universal Mirror → Start Universal Mirror**. No Samsung software or DeX support is required. Audio forwarding requires Android 11 or newer.
+
+Choose **View only** when remote input is restricted. **Compatibility** limits the long edge to 1280 pixels at up to 30 FPS, uses software decoding and disables audio. Universal Mirror retries once with these settings after an early startup error, retaining View only if selected. Device policies and protected content can restrict capture.
 
 ### Desktop independence and phone power
 

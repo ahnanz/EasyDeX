@@ -126,7 +126,12 @@ public partial class MainWindow
         fps = "";
         SessionBar();
         var quality = wireless ?? prefs.Quality;
-        Notify($"Starting {session.Mode}   ·   {quality.Name}   ·   {activeInput}");
+        if (session.Mode == Mode.UniversalMirror)
+        {
+            activeInput = session.ViewOnly ? "View only" : "Android keyboard and mouse";
+            Notify($"Universal Mirror   ·   {(session.Compatibility ? "Compatibility" : quality.Name)}   ·   {activeInput}");
+        }
+        else Notify($"Starting {session.Mode}   ·   {quality.Name}   ·   {activeInput}");
         _ = Guard(() => Watch(p, session));
     }
 
@@ -134,6 +139,7 @@ public partial class MainWindow
     {
         using (p)
         {
+            var elapsed = Stopwatch.StartNew();
             string? error = null;
             async Task Pump(StreamReader reader)
             {
@@ -161,6 +167,14 @@ public partial class MainWindow
             stream = null;
             running = null;
             timer.Interval = TimeSpan.FromSeconds(4);
+            if (session.RetryMirror(p.ExitCode, elapsed.Elapsed) && phone?.Serial == session.Serial && !Token.IsCancellationRequested)
+            {
+                SessionBar();
+                Notify(error ?? "Universal Mirror failed to start.");
+                Start(session with { Compatibility = true });
+                Notify("Retrying Universal Mirror with H.264, 720p, 30 FPS and no audio.");
+                return;
+            }
             if (p.ExitCode == 2 && prefs.Reconnect && session.Recording == null)
             {
                 pending = (session, identity);
@@ -169,6 +183,28 @@ public partial class MainWindow
             else Notify(p.ExitCode == 0 ? "Session ended." : error ?? $"scrcpy exited with code {p.ExitCode}. Check Diagnostics.");
             SessionBar();
         }
+    }
+
+    Border UniversalMirrorCard(string serial)
+    {
+        async Task Launch(bool viewOnly = false, bool compatibility = false)
+        {
+            int? api = null;
+            try
+            {
+                var version = await adb.Shell(serial, "getprop ro.build.version.sdk", Token, 5);
+                if (int.TryParse(version, out int value) && value > 0) api = value;
+            }
+            catch (Exception e) when (e is IOException or TimeoutException) { /* Let scrcpy detect support. */ }
+            if (api is < 21) throw new NotSupportedException("Universal Mirror requires Android 5.0 or newer.");
+            Start(new Session(serial, Mode.UniversalMirror) { AndroidApi = api, ViewOnly = viewOnly, Compatibility = compatibility });
+        }
+        return Card(Text("Universal Mirror", 18, ink, true),
+            Text("Mirror Android phones and tablets from any brand. Enable USB debugging and authorize this PC. Android 5.0+ over USB · Android 11+ for wireless pairing and audio.", 14, muted),
+            Row(RunBtn("Start Universal Mirror", () => Launch(), true),
+                RunBtn("View only", () => Launch(viewOnly: true)),
+                RunBtn("Compatibility", () => Launch(compatibility: true))),
+            Text("View only disables remote control. Compatibility uses 720p H.264 at up to 30 FPS with software decoding and no audio.", 13, muted));
     }
 
     void Displays()
@@ -193,6 +229,7 @@ public partial class MainWindow
                 Btn("Start mirror", () => Start(new(serial, Mode.Mirror)), true)),
             Card(Text("Android desktop", 18, ink, true), Text("Request a separate Android 17 desktop. One UI chooses the launcher.", 14, muted),
                 Btn("Start desktop", () => Start(new(serial, Mode.Desktop)), true))),
+            UniversalMirrorCard(serial),
             Card(Text("Samsung Wireless DeX", 18, ink, true),
                 Text("1    In Projecting to this PC, install Wireless Display under Optional features if needed. Launch Wireless Display and leave it open.", 14, muted),
                 Row(Btn("Projection settings", () => Open("ms-settings:project")),

@@ -89,10 +89,57 @@ public class DesktopTests
         var session = new Session("phone", Mode.Mirror);
         var args = session.Arguments(new() { DropFolder = "/sdcard/PC files/" }).ToArray();
         Assert.Contains("--keyboard=uhid", args);
+        Assert.False(session.RetryMirror(1, TimeSpan.Zero));
         Assert.Contains("--mouse=sdk", args);
         Assert.DoesNotContain(args, v => v.StartsWith("--display-ime-policy="));
         Assert.Contains("--push-target=/sdcard/PC files/", args);
         Assert.Throws<ArgumentException>(() => session.Arguments(new() { DropFolder = "/sdcard/../data" }).ToArray());
+    }
+
+    [Theory]
+    [InlineData(21, true)]
+    [InlineData(29, true)]
+    [InlineData(30, false)]
+    [InlineData(37, false)]
+    public void MirrorAudioDependsOnAndroidVersionNotBrand(int api, bool silent)
+    {
+        var session = new Session("tablet", Mode.UniversalMirror) { AndroidApi = api };
+        var args = session.Arguments(new(), LinkStats.Clear).ToArray();
+        Assert.Equal(silent, args.Contains("--no-audio"));
+        Assert.Equal(!silent, args.Contains("--audio-buffer=35"));
+        Assert.DoesNotContain(args, a => a.Contains("uhid") || a.StartsWith("--vd-") || a.StartsWith("--new-display"));
+    }
+
+    [Fact]
+    public void CompatibilityRetriesOnlyEarlyMirrorErrorsAndOverridesUnsupportedOptions()
+    {
+        var mirror = new Session("device", Mode.UniversalMirror);
+        Assert.True(mirror.RetryMirror(1, TimeSpan.FromSeconds(2)));
+        Assert.False(mirror.RetryMirror(2, TimeSpan.Zero));
+        Assert.False(mirror.RetryMirror(0, TimeSpan.Zero));
+        Assert.False(mirror.RetryMirror(1, TimeSpan.FromMinutes(1)));
+        Assert.False((mirror with { Recording = "capture.mp4" }).RetryMirror(1, TimeSpan.Zero));
+        var retry = mirror with { Compatibility = true };
+        Assert.False(retry.RetryMirror(1, TimeSpan.Zero));
+        var args = retry.Arguments(new() { Codec = "av1", Decoder = "d3d11va", CaptureMouse = true,
+            SideButton = true }, LinkStats.Clear).ToArray();
+        foreach (var flag in new[] { "--video-codec=h264", "--max-size=1280", "--max-fps=30", "--hwdec=disabled",
+            "--no-audio", "--mouse=sdk", "--keyboard=sdk" }) Assert.Contains(flag, args);
+        Assert.DoesNotContain("--keep-active", args);
+    }
+
+    [Fact]
+    public void ViewOnlyNeverEnablesInputEvenOnRetry()
+    {
+        var session = new Session("device", Mode.UniversalMirror) { ViewOnly = true };
+        foreach (var attempt in new[] { session, session with { Compatibility = true } })
+        {
+            var args = attempt.Arguments(new() { SideButton = true, CaptureMouse = true }).ToArray();
+            Assert.Contains("--no-control", args);
+            Assert.DoesNotContain(args, a => a.StartsWith("--mouse") || a.StartsWith("--keyboard") ||
+                a.StartsWith("--push-target") || a == "--keep-active");
+        }
+        Assert.Throws<NotSupportedException>(() => (session with { AndroidApi = 20 }).Arguments(new()).ToArray());
     }
 
     [Theory]

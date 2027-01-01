@@ -1,5 +1,12 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.3.1-alpha · cross-device mirroring
+
+- [ ] Connect an Android 5–10 phone by USB and check Universal Mirror works without audio or UHID. Repeat on an Android 11+ non-Samsung tablet over USB and wireless debugging with audio.
+- [ ] Check pointer, rotation, typing, Ctrl+C and view-only input isolation. Switch devices and verify audio support is re-evaluated.
+- [ ] Confirm an early Universal Mirror startup error retries once using 720p H.264, with saved preferences unchanged. Confirm stopping normally does not restart it.
+- [ ] On Galaxy, confirm Home → Start mirroring retains UHID typing and Samsung panel shortcuts. Check Android Desktop, recording and Wireless DeX separately.
+
 ## 0.3.0-alpha priority checks
 
 - [ ] Install over 0.2.4, check the optional desktop shortcut, launch from Start and verify saved settings.
