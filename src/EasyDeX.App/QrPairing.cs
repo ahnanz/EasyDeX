@@ -26,7 +26,7 @@ public partial class MainWindow
         });
     }
 
-    Border QrCard()
+    Border QrCard(Action<string?>? onPaired = null)
     {
         var image = new Image { Width = 212, Height = 212, Visibility = Visibility.Collapsed,
             HorizontalAlignment = HorizontalAlignment.Left };
@@ -68,15 +68,20 @@ public partial class MainWindow
                         var reply = await adb.Run(["connect", address], ct);
                         if (reply.StartsWith("connected to") || reply.StartsWith("already connected"))
                         {
-                            prefs.LastEndpoint = address;
-                            Save();
-                            PairingComplete(true);
+                            if (onPaired != null) onPaired(address);
+                            else
+                            {
+                                prefs.LastEndpoint = address;
+                                Save();
+                                PairingComplete(true);
+                            }
                             return;
                         }
                     }
                     await Task.Delay(1000, ct);
                 }
-                PairingComplete(false);
+                if (onPaired != null) onPaired(null);
+                else PairingComplete(false);
             }
             catch (OperationCanceledException)
             {
@@ -84,7 +89,11 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is IOException or TimeoutException)
             {
-                if (paired && !ct.IsCancellationRequested) PairingComplete(false);
+                if (paired && !ct.IsCancellationRequested)
+                {
+                    if (onPaired != null) onPaired(null);
+                    else PairingComplete(false);
+                }
                 else status.Text = "QR pairing unavailable. Check that the network allows mDNS, or use the six-digit code below.";
             }
             finally

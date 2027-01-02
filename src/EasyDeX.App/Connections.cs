@@ -200,7 +200,7 @@ public partial class MainWindow
         battery.Text = space.Text = latency.Text = system.Text = "—";
         Notify(phone != null ? "Connected to " + phone.Model : d?.State == "unauthorized" ?
             "Unlock the phone and approve USB debugging." : "Waiting for an authorized device…");
-        if (page != "Connect" || qrSession == null) Navigate(page);
+        if (qrSession == null || page is not ("Connect" or "Universal Mirror")) Navigate(page);
         _ = Guard(() => Probe(5));
     }
 

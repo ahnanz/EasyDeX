@@ -231,6 +231,7 @@ public partial class MainWindow : Window
             (bottom ? LowerNav : Nav).Children.Add(b);
         }
         Link("\uE80F", "Home"); Link("\uE88A", "Connect"); Link("\uE7F4", "Displays");
+        Link("\uE8A7", "Universal Mirror");
         Link("\uE8B7", "EasyTransfer"); Link("\uE71D", "Apps"); Link("\uE77F", "Clipboard");
         Link("\uE722", "Captures"); Link("\uE756", "Android shell");
         Link("\uE9D9", "Diagnostics", true); Link("\uE713", "Settings", true);
@@ -255,6 +256,7 @@ public partial class MainWindow : Window
             case "Home": Dashboard(); break;
             case "Connect": Setup(); break;
             case "Displays": Displays(); break;
+            case "Universal Mirror": UniversalMirror(); break;
             case "EasyTransfer": Files(); break;
             case "Apps": Apps(); break;
             case "Clipboard": Clipboards(); break;

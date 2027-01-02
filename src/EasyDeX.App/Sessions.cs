@@ -229,7 +229,6 @@ public partial class MainWindow
                 Btn("Start mirror", () => Start(new(serial, Mode.Mirror)), true)),
             Card(Text("Android desktop", 18, ink, true), Text("Request a separate Android 17 desktop. One UI chooses the launcher.", 14, muted),
                 Btn("Start desktop", () => Start(new(serial, Mode.Desktop)), true))),
-            UniversalMirrorCard(serial),
             Card(Text("Samsung Wireless DeX", 18, ink, true),
                 Text("1    In Projecting to this PC, install Wireless Display under Optional features if needed. Launch Wireless Display and leave it open.", 14, muted),
                 Row(Btn("Projection settings", () => Open("ms-settings:project")),

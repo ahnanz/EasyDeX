@@ -1,5 +1,11 @@
 # Windows 11 / Galaxy S23 Ultra validation
 
+## 0.3.2-alpha · Xiaomi and device selection
+
+- [ ] Pair a Xiaomi 13 using QR and pairing code separately; verify connected status or clear manual connection instructions, including a changed connection port.
+- [ ] With Galaxy and Xiaomi both connected, launch Xiaomi from its card and verify Samsung remains selected until explicitly switching. Confirm an active Galaxy session prompts before stopping.
+- [ ] Test unauthorized and offline states, USB and Wi-Fi, reconnect via saved address, View only and Compatibility. Verify Universal Mirror settings do not change Samsung settings.
+
 ## 0.3.1-alpha · cross-device mirroring
 
 - [ ] Connect an Android 5–10 phone by USB and check Universal Mirror works without audio or UHID. Repeat on an Android 11+ non-Samsung tablet over USB and wireless debugging with audio.

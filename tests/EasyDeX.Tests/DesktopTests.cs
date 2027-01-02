@@ -142,6 +142,27 @@ public class DesktopTests
         Assert.Throws<NotSupportedException>(() => (session with { AndroidApi = 20 }).Arguments(new()).ToArray());
     }
 
+    [Fact]
+    public void UniversalSettingsAreIndependentFromSamsungAndSurviveRetry()
+    {
+        var settings = new Settings { Audio = true, Fullscreen = false, Quality = Profile.Presets[0],
+            UniversalAudio = false, UniversalFullscreen = true, UniversalQuality = Profile.Presets[1] };
+        var samsung = new Session("galaxy", Mode.Mirror);
+        var before = samsung.Arguments(settings).ToArray();
+        var universal = new Session("xiaomi", Mode.UniversalMirror) {
+            UniversalProfile = settings.UniversalQuality, UniversalAudio = settings.UniversalAudio,
+            UniversalFullscreen = settings.UniversalFullscreen
+        };
+        var args = universal.Arguments(settings, LinkStats.Clear).ToArray();
+        Assert.Contains("--no-audio", args);
+        Assert.Contains("--fullscreen", args);
+        Assert.Contains("--max-size=1280", args);
+        Assert.DoesNotContain("--no-audio", before);
+        Assert.DoesNotContain("--fullscreen", before);
+        Assert.Equal(before, samsung.Arguments(settings).ToArray());
+        Assert.Contains("--no-audio", (universal with { Compatibility = true }).Arguments(settings));
+    }
+
     [Theory]
     [InlineData("Asleep", "power_button", true)]
     [InlineData("DOZING", "4", true)]

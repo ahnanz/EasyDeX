@@ -2,7 +2,7 @@
 
 # EasyDeX · by NanzLab
 
-Windows 11 x64 companion for Galaxy phones. **0.3.1-alpha** adds Universal Mirror for Android phones and tablets alongside the existing Galaxy features. Hardware validation is still required; see [test matrix](docs/validation.md).
+Windows 11 x64 companion for Galaxy phones. **0.3.2-alpha** adds a dedicated Universal Mirror tab for Android phones and tablets alongside the existing Galaxy features. Hardware validation is still required; see [test matrix](docs/validation.md).
 
 | Release stage | Versions | Example tag |
 | --- | --- | --- |
@@ -34,7 +34,9 @@ Video opens in a separate scrcpy or Wireless Display window. Native DeX requires
 
 ### Universal Mirror
 
-Authorize the device over USB (Android 5.0+) or use wireless debugging pairing (Android 11+). Select it in the device list and choose **Displays → Universal Mirror → Start Universal Mirror**. No Samsung software or DeX support is required. Audio forwarding requires Android 11 or newer.
+Authorize the device over USB (Android 5.0+) or use wireless debugging pairing (Android 11+). Open **Universal Mirror**, then use the connected device's **Start Mirror** button. No Samsung software or DeX support is required. Audio forwarding requires Android 11 or newer.
+
+Pairing and connecting are separate steps. If automatic discovery cannot find the connection port, enter the IP address and port from the *main* Wireless debugging screen in **Connect a paired device**. The pairing-dialog port is different and the connection port may change. Saved addresses are shortcuts, not proof a device is currently connected.
 
 Choose **View only** when remote input is restricted. **Compatibility** limits the long edge to 1280 pixels at up to 30 FPS, uses software decoding and disables audio. Universal Mirror retries once with these settings after an early startup error, retaining View only if selected. Device policies and protected content can restrict capture.
 

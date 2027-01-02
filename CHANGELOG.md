@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2-alpha
+
+- Add a dedicated Universal Mirror page with per-device launch actions, pairing and manual connection.
+- Clarify paired versus connected status, remember connection addresses and add Xiaomi troubleshooting.
+- Add Universal Mirror-specific video, audio and fullscreen preferences without changing Samsung streaming settings.
+
 ## 0.3.1-alpha
 
 - Add a separate Universal Mirror option under Displays for Android phones and tablets with SDK input, View only, Android 11+ audio and a compatibility retry.

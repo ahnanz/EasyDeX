@@ -42,8 +42,13 @@ public class Settings
     public List<string> Favorites { get; set; } = [];
     public List<string> Folders { get; set; } = ["/sdcard/Download", "/sdcard/DCIM"];
     public string? LastEndpoint { get; set; }
+    public List<string> UniversalEndpoints { get; set; } = [];
+    public Profile UniversalQuality { get; set; } = Profile.Presets[0];
+    public bool UniversalAudio { get; set; } = true;
+    public bool UniversalFullscreen { get; set; }
 
-    public Settings Defaults() => new() { Favorites = Favorites, Folders = Folders, LastEndpoint = LastEndpoint };
+    public Settings Defaults() => new() { Favorites = Favorites, Folders = Folders, LastEndpoint = LastEndpoint,
+        UniversalEndpoints = UniversalEndpoints };
 }
 
 public record Session(string Serial, Mode Mode, int Display = 0, string? Package = null, string? Recording = null)
@@ -51,6 +56,9 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
     public int? AndroidApi { get; init; }
     public bool Compatibility { get; init; }
     public bool ViewOnly { get; init; }
+    public Profile? UniversalProfile { get; init; }
+    public bool? UniversalAudio { get; init; }
+    public bool? UniversalFullscreen { get; init; }
     public bool RetryMirror(int exitCode, TimeSpan elapsed) => Mode == Mode.UniversalMirror &&
         !Compatibility && Recording == null && exitCode == 1 && elapsed < TimeSpan.FromSeconds(20);
 
@@ -131,7 +139,7 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
     IEnumerable<string> UniversalArguments(Settings settings, Profile? wireless)
     {
         if (AndroidApi is < 21) throw new NotSupportedException("Universal Mirror requires Android 5.0 or newer.");
-        var profile = Compatibility ? Profile.Presets[1] : wireless ?? settings.Quality;
+        var profile = Compatibility ? Profile.Presets[1] : UniversalProfile ?? wireless ?? settings.Quality;
         yield return "--serial=" + Serial;
         yield return "--window-title=EasyDeX  •  Universal Mirror";
         yield return "--shortcut-mod=" + settings.Modifier;
@@ -141,8 +149,8 @@ public record Session(string Serial, Mode Mode, int Display = 0, string? Package
         yield return $"--video-bit-rate={profile.Mbps}M";
         yield return Compatibility ? "--hwdec=disabled" : "--hwdec=auto";
         yield return "--print-fps";
-        if (settings.Fullscreen) yield return "--fullscreen";
-        if (Compatibility || !settings.Audio || AndroidApi is < 30) yield return "--no-audio";
+        if (UniversalFullscreen ?? settings.Fullscreen) yield return "--fullscreen";
+        if (Compatibility || !(UniversalAudio ?? settings.Audio) || AndroidApi is < 30) yield return "--no-audio";
         else if (wireless != null) yield return "--audio-buffer=35";
         if (ViewOnly)
         {
